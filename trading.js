@@ -86,18 +86,7 @@ window.createQuestMarkets=({getAccess})=>{
   }
 
   function embed(hostId,statusId,kind,config,title){
-    const host=$(hostId),status=$(statusId);host.replaceChildren();host.setAttribute('aria-busy','true');status.textContent='Loading TradingView…';
-    const wrap=document.createElement('div');wrap.className='tradingview-widget-container';
-    const content=document.createElement('div');content.className='tradingview-widget-container__widget';wrap.append(content);
-    const credit=document.createElement('div');credit.className='tradingview-widget-copyright';const link=node('a','Market data by TradingView');link.href='https://www.tradingview.com/';link.target='_blank';link.rel='noopener noreferrer';credit.append(link);wrap.append(credit);
-    let destroyed=false,observing=true;const observer=new MutationObserver(()=>{
-      const frame=wrap.querySelector('iframe');if(!frame||!observing)return;observing=false;observer.disconnect();frame.title=title;frame.allowFullscreen=true;
-      frame.addEventListener('load',()=>{if(destroyed)return;clearTimeout(timer);host.setAttribute('aria-busy','false');status.textContent='TradingView feed · see the chart or quote table for availability and timing.';});
-    });
-    const fail=()=>{if(destroyed)return;clearTimeout(timer);observer.disconnect();host.setAttribute('aria-busy','false');host.replaceChildren(node('p','Market data could not be loaded. Check your connection, reload, or open the full chart.','trading-widget-error'));status.textContent='TradingView is unavailable in this window.';};
-    const timer=setTimeout(fail,20000);observer.observe(wrap,{childList:true,subtree:true});
-    const script=document.createElement('script');script.src=`https://s3.tradingview.com/external-embedding/embed-widget-${kind}.js`;script.async=true;script.textContent=JSON.stringify(config);script.onerror=fail;wrap.append(script);host.append(wrap);
-    return {destroy(){destroyed=true;clearTimeout(timer);observer.disconnect();host.replaceChildren();host.setAttribute('aria-busy','false');}};
+    return window.createQuestMarketEmbed({host:$(hostId),status:$(statusId),kind,config,title});
   }
   function mountChart(){
     chart?.destroy();chart=null;

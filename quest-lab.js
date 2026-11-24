@@ -1,4 +1,4 @@
-/* Quest Lab: an isolated, deterministic visual demo. No network, storage or workspace data. */
+/* Quest Lab: sample universe, opt-in simulation and public market charts. */
 (() => {
   'use strict';
   const TAU = Math.PI * 2;
@@ -417,11 +417,12 @@
       zoom(factor) {span = clamp(span / factor, 24, 150); pan = clamp(pan, -data.horizon, data.history.length - span * .51 - 1); draw();},
       inspect(x, y) {hover = x === null ? null : {x, y}; if (!hover) read('crosshair', 'Drag to explore dates · Hover for candle details'); draw();},
       reset() {pan = 0; span = 56; hover = null; draw();},
-      snapshot() {return {asset: data.asset, name: data.market.name, symbol: data.market.symbol, unit: data.market.unit, decimals: data.market.decimals, interval: data.interval, seed: data.seed, paths: data.paths.length, candles: data.history.length, horizon: data.horizon, anchor: data.anchor, quantiles: data.quantiles, up: data.paths.filter(p => p[data.horizon] >= data.anchor).length, pan, span, phase, firstCandle: data.history[0].time, lastCandle: data.history.at(-1).time};}
+      clear() {data=null;map=null;hover=null;ctx.fillStyle='#050d12';ctx.fillRect(0,0,width,height);},
+      snapshot() {return data?{generated:true,asset: data.asset, name: data.market.name, symbol: data.market.symbol, unit: data.market.unit, decimals: data.market.decimals, interval: data.interval, seed: data.seed, paths: data.paths.length, candles: data.history.length, horizon: data.horizon, anchor: data.anchor, quantiles: data.quantiles, up: data.paths.filter(p => p[data.horizon] >= data.anchor).length, pan, span, phase, firstCandle: data.history[0].time, lastCandle: data.history.at(-1).time}:{generated:false};}
     };
   }
 
-  window.mountQuestLab = (root, {visible: initialVisible = true, headingLevel = 1} = {}) => {
+  window.mountQuestLab = (root, {visible: initialVisible = true, headingLevel = 1,marketData=false} = {}) => {
     root.classList.add('quest-lab'); root.innerHTML = markup;
     if (headingLevel === 2) {
       const title = root.querySelector('.ql-main-title'), heading = document.createElement('h2');
@@ -434,6 +435,17 @@
         else if (el.textContent !== String(value)) el.textContent = value;
       }
     };
+    let dataMode=marketData?'market':'demo',demoBuilt=false,live=null,demoPanel=null,livePanel=null;
+    if(marketData){
+      const section=$('#ql-forecast');demoPanel=document.createElement('div');demoPanel.dataset.forecastDemo='';
+      for(const child of [...section.children].slice(1))demoPanel.append(child);
+      const modes=document.createElement('div');modes.className='ql-data-modes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Forecast data source');
+      for(const [value,label] of [['market','Market data'],['demo','Simulation demo']]){
+        const b=document.createElement('button');b.type='button';b.className='ql-button';b.dataset.forecastMode=value;b.textContent=label;modes.append(b);
+      }
+      livePanel=document.createElement('div');livePanel.dataset.forecastMarket='';section.append(modes,livePanel,demoPanel);demoPanel.hidden=true;
+      $('.ql-subtitle').textContent='Explore connections and real market charts.';
+    }
     const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
     let paused = motionPreference.matches, visible = initialVisible, tab = 'universe', raf = 0, last = 0, frames = 0, destroyed = false;
     let seed = 1, asset = 'btc', interval = 60, activeFilter = null;
@@ -485,10 +497,15 @@
     }
     const g = galaxy(galaxyCanvas, read, updateSelection, updateGraph);
     const f = forecast(chartCanvas, read, updateForecast);
-    g.build('balanced'); f.build(asset, interval, seed);
-    function draw() {if (tab === 'universe') g.draw(); else f.draw();}
-    function size() {if (destroyed) return; if (tab === 'universe') g.resize(); else f.resize();}
-    const allowedToAnimate = () => visible && !paused && !document.hidden && !destroyed;
+    g.build('balanced');
+    if(!marketData){f.build(asset, interval, seed);demoBuilt=true;}
+    else if(window.createQuestForecastLive)live=window.createQuestForecastLive(livePanel,{markets,onSelection:next=>{
+      asset=next.asset;interval=next.interval;demoBuilt=false;f.clear();$('[data-control=asset]').value=asset;$('[data-control=interval]').value=String(interval);
+    }});
+    else livePanel.textContent='The market-data module could not load. Refresh Quest to retry.';
+    function draw() {if (tab === 'universe') g.draw(); else if(dataMode==='demo')f.draw();}
+    function size() {if (destroyed) return; if (tab === 'universe') g.resize(); else if(dataMode==='demo')f.resize();}
+    const allowedToAnimate = () => visible && !paused && !document.hidden && !destroyed && (tab==='universe'||dataMode==='demo');
     function stop() {if (raf) cancelAnimationFrame(raf); raf = 0; last = 0;}
     function frame(now) {
       raf = 0; if (!allowedToAnimate()) return;
@@ -499,7 +516,21 @@
       }
       raf = requestAnimationFrame(frame);
     }
-    function reconcile() {stop(); if (allowedToAnimate()) raf = requestAnimationFrame(frame);}
+    function reconcile() {stop();live?.setVisible(visible&&tab==='forecast'&&dataMode==='market'&&!document.hidden&&!destroyed);if (allowedToAnimate()) raf = requestAnimationFrame(frame);}
+    function modeLabels(){
+      if(!marketData)return;
+      for(const b of root.querySelectorAll('[data-forecast-mode]'))b.setAttribute('aria-pressed',String(b.dataset.forecastMode===dataMode));
+      const market=dataMode==='market';demoPanel.hidden=market;livePanel.hidden=!market;
+      $('#ql-forecast .ql-console-id').textContent=market?'PROVIDER MARKET DATA':'SIMULATION · NO MODEL CONNECTED';
+      $('#ql-forecast .ql-console-title > span:last-child').textContent=market?'/ MARKET CHART':'/ SCENARIO EXPLORER';
+      $('.ql-demo-badge').textContent=tab==='universe'?'DEMO · SAMPLE GRAPH':market?'PROVIDER MARKET DATA':'DEMO · GENERATED PRICES';
+    }
+    function setDataMode(value){
+      if(!marketData)return;dataMode=value==='demo'?'demo':'market';
+      if(dataMode==='demo'&&!demoBuilt){f.build(asset,interval,seed);demoBuilt=true;}
+      if(dataMode==='market')live?.setSelection(asset,interval);
+      modeLabels();size();reconcile();
+    }
     function setPaused(value) {
       paused = value;
       for (const b of root.querySelectorAll('[data-action=motion]')) {b.textContent = paused ? 'Resume motion' : 'Pause motion'; b.setAttribute('aria-pressed', String(paused));}
@@ -513,10 +544,11 @@
         if (active && focus) b.focus();
       }
       $('#ql-universe').hidden = tab !== 'universe'; $('#ql-forecast').hidden = tab !== 'forecast';
-      read('motion-state', paused ? 'Paused' : 'Rotating'); size(); reconcile();
+      modeLabels();read('motion-state', paused ? 'Paused' : 'Rotating'); size(); reconcile();
     }
     const onClick = event => {
       const tabButton = event.target.closest('[data-tab]'); if (tabButton) {setTab(tabButton.dataset.tab); return;}
+      const sourceButton=event.target.closest('[data-forecast-mode]');if(sourceButton){setDataMode(sourceButton.dataset.forecastMode);return;}
       const cluster = event.target.closest('[data-cluster]');
       if (cluster) {activeFilter = cluster.dataset.cluster === 'all' ? null : Number(cluster.dataset.cluster); updateFilterButtons(); g.filter(activeFilter); return;}
       const control = event.target.closest('[data-action]'); if (!control) return;
@@ -602,19 +634,21 @@
     const observer = new ResizeObserver(size); observer.observe(root);
     const visibility = () => reconcile(); document.addEventListener('visibilitychange', visibility);
     const preference = event => setPaused(event.matches); motionPreference.addEventListener('change', preference);
-    setPaused(paused); size();
+    modeLabels();setPaused(paused); size();
     return {
       setVisible(value) {visible = !!value; if (visible) size(); reconcile();},
       reset() {
         visible = false; stop(); setPaused(motionPreference.matches); seed = 1; asset = 'btc'; interval = 60;
         $('[data-control=asset]').value = asset; $('[data-control=interval]').value = String(interval);
         $('[data-control=layout]').value = 'orbit'; $('[data-control=density]').value = 'balanced';
-        g.layout('orbit'); g.build('balanced'); g.reset(); f.build(asset, interval, seed); f.reset(); setTab('universe');
+        g.layout('orbit'); g.build('balanced'); g.reset();
+        if(marketData){demoBuilt=false;f.clear();live?.reset();setDataMode('market');}else{f.build(asset, interval, seed);f.reset();}
+        setTab('universe');
       },
-      snapshot() {return {tab, paused, visible, animating: !!raf, frames, galaxy: g.snapshot(), forecast: f.snapshot()};},
+      snapshot() {return {tab, paused, visible, animating: !!raf, frames, dataMode, live:live?.snapshot()||null, galaxy: g.snapshot(), forecast: f.snapshot()};},
       showForecast() {setTab('forecast');},
       destroy() {
-        destroyed = true; stop(); observer.disconnect(); document.removeEventListener('visibilitychange', visibility); motionPreference.removeEventListener('change', preference);
+        destroyed = true; stop();live?.destroy();observer.disconnect(); document.removeEventListener('visibilitychange', visibility); motionPreference.removeEventListener('change', preference);
         root.removeEventListener('click', onClick); root.removeEventListener('change', onChange); root.removeEventListener('keydown', onKey);
         cleanups.forEach(clean => clean()); root.replaceChildren();
       }
@@ -647,7 +681,7 @@
     function mount(target) {
       if (surface.parentElement !== target) target.append(surface);
       if (!controller) {
-        controller = window.mountQuestLab(surface, {visible: false, headingLevel: 2});
+        controller = window.mountQuestLab(surface, {visible: false, headingLevel: 2,marketData:true});
         if(!getData().policy?.is_admin)controller.showForecast();
         const heading = surface.querySelector('.ql-main-title'); heading.id = 'questLabHeading'; heading.tabIndex = -1;
         const actions = document.createElement('div'); actions.className = 'ql-entry-actions';

@@ -223,6 +223,7 @@ with sync_playwright() as p:
     assert app.evaluate('accessTest.lab.snapshot().location') == 'home'
     # The complete demo works from Home; full-page mode reuses it without duplicate IDs or reset.
     app.locator('#questHomeLab [data-tab=forecast]').click()
+    app.locator('#questHomeLab [data-forecast-mode=demo]').click()
     app.locator('#questHomeLab [data-control=interval]').select_option('15')
     app.locator('#questHomeLab [data-action=scenario]').click()
     scenario = app.evaluate('accessTest.lab.snapshot().forecast')
@@ -253,6 +254,7 @@ with sync_playwright() as p:
     assert app.locator('#personalHome .personal-hero + #questWorkspaceLab').count() == 1
     assert app.locator('#questWorkspaceLab .ql-main-title').inner_text() == 'Quest Lab'
     app.locator('#questWorkspaceLab [data-tab=forecast]').click()
+    app.locator('#questWorkspaceLab [data-forecast-mode=demo]').click()
     app.locator('#questWorkspaceLab [data-control=interval]').select_option('5')
     app.locator('#questWorkspaceLab [data-action=scenario]').click()
     app.locator('#questWorkspaceLab [data-control=asset]').select_option('nvda')
@@ -303,6 +305,8 @@ with sync_playwright() as p:
     assert app.locator('.sidebar [data-view=questLab]').is_visible()
     assert app.locator('#questHomeLab .ql-main-title').inner_text() == 'Trading view'
     assert app.evaluate('accessTest.lab.snapshot().tab') == 'forecast'
+    assert app.evaluate('accessTest.lab.snapshot().dataMode') == 'market'
+    assert app.evaluate('accessTest.lab.snapshot().forecast') == {'generated':False}
     assert app.evaluate('Boolean(document.querySelector("#worldGlobe").compareDocumentPosition(document.querySelector("#questHomeLab")) & Node.DOCUMENT_POSITION_FOLLOWING)')
     assert 'SIMULATION' in app.locator('#questHomeLab').inner_text().upper()
     assert app.locator('#questWorkspaceLab').is_hidden()
