@@ -60,9 +60,10 @@ try:
   context.set_offline(False);page.locator('#appConnection').wait_for(state='hidden')
   assert page.locator('#privateChatText').input_value()=='Unsent private draft'
   page.evaluate("fetch('/api/private').then(r=>r.text())")
+  page.evaluate("fetch('/google-booking-callback.html?code=FAKE_TEST_CODE&state=FAKE_TEST_STATE').then(r=>r.text())")
   cached=page.evaluate("(async()=>{const out=[];for(const key of await caches.keys())for(const request of await (await caches.open(key)).keys())out.push(request.url);return out})()")
   assert cached and all(urlparse(url).path.startswith(('/static/','/icons/')) or urlparse(url).path in ['/offline.html','/favicon.svg'] for url in cached)
-  assert not any('/api/private' in url or '/index.html' in url or 'supabase' in url for url in cached)
+  assert not any('/api/private' in url or '/index.html' in url or 'google-booking-callback.html' in url or 'FAKE_TEST_CODE' in url or 'supabase' in url for url in cached)
   state['update']=True;page.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())')
   page.locator('#appUpdate').wait_for(state='visible');assert page.locator('#appUpdateNow').is_disabled()
   assert page.locator('#privateChatText').input_value()=='Unsent private draft'

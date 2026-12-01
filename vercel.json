@@ -58,6 +58,19 @@
           "value": "model/gltf-binary"
         }
       ]
+    },
+    {
+      "source": "/google-booking-callback.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
     }
   ],
   "buildCommand": "node scripts/build.mjs",
@@ -85,6 +98,10 @@
       "includeFiles": "config.js"
     },
     "api/event-pulse.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "config.js"
+    },
+    "api/calendar-bookings.mjs": {
       "maxDuration": 60,
       "includeFiles": "config.js"
     }
