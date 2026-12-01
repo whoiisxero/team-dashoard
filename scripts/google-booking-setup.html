@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quest · Easy Google setup</title>
+<style>
+body{font:16px/1.75 system-ui;background:#10111b;color:#f1e9f7;max-width:960px;margin:30px auto;padding:24px}h1,h2{line-height:1.3}h1{font-size:34px}h2{font-size:23px}section{padding:23px;border:1px solid #514563;border-radius:12px;margin:22px 0;background:#181520}a{color:#d2b8fb}button{padding:12px 18px;font:600 14px system-ui;background:#bdd3a9;color:#152315;border:0;border-radius:8px;cursor:pointer;margin:5px 6px 5px 0}button:disabled{opacity:.5;cursor:default}textarea,input{width:100%;box-sizing:border-box;background:#090b12;color:#eae3f1;padding:13px;font:12px/1.65 monospace;border:1px solid #625570;border-radius:8px;margin:10px 0}textarea{height:260px}code{overflow-wrap:anywhere;color:#dbc4fa}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;vertical-align:top;padding:12px 8px;border-bottom:1px solid #40344c;overflow-wrap:anywhere}.status{color:#e2cd8c;overflow-wrap:anywhere}.eyebrow{font-size:12px;letter-spacing:2px;color:#b5cb9b}small{color:#b8adbf}.addresses{display:grid;gap:14px}.addresses p{margin:0}[hidden]{display:none!important}@media(max-width:600px){body{padding:15px}section{padding:17px}table,tbody,tr,td,th{display:block}thead{display:none}td{padding:7px 0}tr{margin-bottom:18px}}
+</style></head><body>
+<p class="eyebrow">QUEST / OWNER SETUP</p>
+<h1>You set it up once. Carol connects her account.</h1>
+<p>Keep the technical configuration on your side. When the prepared update is published, Carol opens <strong>My calendar → Booking messages → Connect Google</strong>, signs into Google and selects her booking label.</p>
+<section><h2>1. Add the database setup</h2>
+<p>Click Copy complete SQL. Paste into a new Supabase SQL query as <strong>postgres</strong>, press <strong>Ctrl+A inside the editor</strong> and Run. The final result must say <strong>Quest Google bookings storage ready</strong>.</p>
+<button id="copy" disabled>Copy complete SQL</button><p id="status" class="status" role="status">Checking complete query…</p>
+<details><summary>View the complete query</summary><textarea id="sql" readonly aria-label="Complete Google bookings setup SQL">__COMPLETE_SQL__</textarea></details></section>
+<section><h2>2. Create Quest’s Google connection</h2>
+<ol><li>Open <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">Google Cloud Console</a> and select or create your Quest project.</li>
+<li>In <strong>APIs &amp; Services → Library</strong>, enable <strong>Gmail API</strong> and <strong>Google Calendar API</strong>.</li>
+<li>Open <strong>Google Auth Platform</strong>. Set the app name to <strong>Quest</strong>. For the pilot, choose <strong>External / Testing</strong> and add Carol’s Gmail address under <strong>Audience → Test users</strong>.</li>
+<li>Under <strong>Clients</strong>, create an OAuth client with application type <strong>Web application</strong>. Add these exact addresses.</li></ol>
+<div class="addresses"><div><p>Authorized JavaScript origin</p><code>__APP_ORIGIN__</code><br><button type="button" data-copy="__APP_ORIGIN__">Copy origin</button></div>
+<div><p>Authorized redirect URI</p><code>__GOOGLE_REDIRECT__</code><br><button type="button" data-copy="__GOOGLE_REDIRECT__">Copy redirect URI</button></div></div>
+<p class="status" id="addressStatus" role="status"></p></section>
+<section><h2>3. Add four private Vercel settings</h2>
+<p>Open Quest’s Vercel project → <strong>Settings → Environment Variables</strong>. Add these to the deployment environment you will publish. Copy the client ID and secret directly from Google into Vercel.</p>
+<table><thead><tr><th>Variable name</th><th>Value</th></tr></thead><tbody>
+<tr><td><code>GOOGLE_OAUTH_CLIENT_ID</code></td><td>The Web application client ID from Google.</td></tr>
+<tr><td><code>GOOGLE_OAUTH_CLIENT_SECRET</code></td><td>The client secret from Google. Keep it in private Vercel settings.</td></tr>
+<tr><td><code>GOOGLE_BOOKING_REDIRECT_URI</code></td><td><code>__GOOGLE_REDIRECT__</code></td></tr>
+<tr><td><code>GOOGLE_BOOKING_ENCRYPTION_KEY</code></td><td>Generate and copy a new private key below for the first setup.</td></tr></tbody></table>
+<button type="button" id="generateKey">Generate and copy private key</button><button type="button" id="showKey" hidden>Show key</button>
+<input id="privateKey" type="password" readonly autocomplete="off" aria-label="Locally generated private encryption key" hidden>
+<p id="keyStatus" class="status" role="status">The key is generated only in your browser and is never sent by this setup page.</p>
+<p><small>Generate once for the first setup. Keep the same key across future deployments; replacing it requires reconnecting Google accounts. Put credentials in Vercel, not chat. Keep Quest’s existing OpenAI key for Q.</small></p></section>
+<section><h2>4. Publish the prepared update, then hand over to Carol</h2>
+<p>After saving the database and private settings, publish the prepared Quest update. The Google connection is not active until that release is deployed.</p>
+<ol><li>Carol signs into her own Quest account and opens <strong>My calendar → Booking messages → Connect Google</strong>.</li>
+<li>She chooses her Google account and reviews Google’s permission screen.</li>
+<li>She creates a Gmail label such as <strong>Quest Bookings</strong>, applies it to booking requests and selects that label in Quest. A Gmail filter can apply it to future bookings.</li>
+<li>She clicks <strong>Check booking messages</strong>, reviews the appointment details and chooses <strong>Add to both calendars</strong>.</li></ol>
+<p>Each check processes up to six new labelled messages when requested. It does not monitor Gmail while the app is closed, and later edits in the two calendars are separate. No client invitations or emails are sent.</p>
+<p>Google Testing connections can expire after seven days. For ongoing use without pilot reconnections, complete Google’s applicable production verification for Gmail access. Verify one sample booking in both calendars before relying on the connection.</p></section>
+<script>
+const field=document.querySelector('#sql'),button=document.querySelector('#copy'),status=document.querySelector('#status');
+const valid=new TextEncoder().encode(field.value).length===__SQL_BYTES__&&field.value.trimEnd().endsWith('-- END QUEST GOOGLE BOOKINGS SETUP');
+button.disabled=!valid;status.textContent=valid?'Complete SQL verified. Ready to copy.':'This file is incomplete. Download the complete setup again.';
+async function copyText(value,input){
+ try{await navigator.clipboard.writeText(value);return true;}catch{}
+ const existing=input&&input.type!=='password',target=existing?input:document.createElement('textarea');
+ if(!existing){target.value=value;target.style.cssText='position:fixed;left:-10000px;top:0';document.body.append(target);}
+ target.hidden=false;target.focus();target.select();let copied=false;try{copied=document.execCommand('copy');}catch{}
+ if(!existing)target.remove();return copied;
+}
+button.onclick=async()=>{document.querySelector('details').open=true;status.textContent=await copyText(field.value,field)?'Entire setup copied. Paste and run the complete query as postgres.':'Entire query selected. Press Ctrl+C, then paste into a new Supabase query.';};
+for(const copy of document.querySelectorAll('[data-copy]'))copy.onclick=async()=>{document.querySelector('#addressStatus').textContent=await copyText(copy.dataset.copy)?'Address copied.':'Clipboard unavailable. Select and copy the address above.';};
+const keyField=document.querySelector('#privateKey'),keyButton=document.querySelector('#generateKey'),showKey=document.querySelector('#showKey');
+keyButton.onclick=async()=>{
+ if(!keyField.value){const bytes=crypto.getRandomValues(new Uint8Array(32));keyField.value=btoa(String.fromCharCode(...bytes));}
+ const copied=await copyText(keyField.value,keyField);keyField.type='password';keyField.hidden=true;showKey.hidden=false;showKey.textContent='Show key';keyButton.textContent='Copy generated key again';
+ document.querySelector('#keyStatus').textContent=copied?'Private key copied. Paste it into GOOGLE_BOOKING_ENCRYPTION_KEY in Vercel. Keep the same value for future releases.':'Key generated locally. Clipboard is unavailable; use Show key and copy it manually.';
+};
+showKey.onclick=()=>{const show=keyField.hidden;keyField.hidden=!show;keyField.type=show?'text':'password';showKey.textContent=show?'Hide key':'Show key';if(show){keyField.focus();keyField.select();}};
+</script></body></html>

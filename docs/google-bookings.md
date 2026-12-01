@@ -10,6 +10,12 @@ OAuth refresh/access tokens are authenticated-encrypted with AES-256-GCM using a
 
 Adding an appointment freezes the reviewed payload and takes a short database lease. Google event IDs are deterministic per member/booking, with private source/fingerprint properties; retries look up that event before creating another one. Quest's event and the imported state are saved in the same database transaction using the existing private calendar helper. Lost Google/Quest acknowledgements can be retried with the same details. A conflicting external appointment is not overwritten. Appointment instants come from PostgreSQL time-zone conversion, including its nonexistent-local-time validation; the explicit time zone is preserved in Google. Duration is reviewed, not guessed. The Google event has no attendees, no outgoing updates and no inherited reminders.
 
+## Easy handover to Carol
+
+Use the one-file owner guide at `/setup/google-bookings.html`. It includes the complete database query, exact Google origin/redirect copy buttons, the four Vercel variables and a browser-only encryption-key generator. Client credentials go directly from Google into private Vercel settings. The guide never sends or saves the locally generated key; copy it into Vercel and keep that value stable.
+
+The owner completes the database, Google Cloud and Vercel setup once, then publishes the prepared release. Carol only signs into Quest, chooses **Connect Google**, grants her own consent and selects a booking label. A Gmail filter can apply the label to future booking emails. She then checks and reviews bookings in Quest. Google Testing still has the seven-day reconnection limitation described below; production verification is needed for a lasting connection.
+
 ## Owner setup
 
 1. Run all of `supabase/migrations/20261201_google_bookings.sql` after the existing personal-calendar setup. It is repeatable and records `20261201_google_bookings`. Expected result: **Quest Google bookings storage ready**. The build provides a one-file copy page at `/setup/google-bookings.html`, to avoid copying a truncated SQL preview.
@@ -24,7 +30,7 @@ Adding an appointment freezes the reviewed payload and takes a short database le
    - `GOOGLE_BOOKING_ENCRYPTION_KEY`: a new, random 32-byte key encoded as base64. Generate it privately, for example with `openssl rand -base64 32`, and paste it only in Vercel. Keep it stable across deployments; changing it requires reconnecting stored accounts.
    - Keep Quest's existing private `OPENAI_API_KEY` / optional `OPENAI_MODEL` for Q extraction.
 
-6. Redeploy, then have Carol sign into her own Quest account and use **Connect Google** herself. Request scopes: `openid`, `email`, `gmail.readonly`, and `calendar.events.owned`. Google's Gmail permission is broader than a single label; Quest's application restricts processing to the chosen custom label and rechecks every returned message's labels.
+6. Publish the prepared Quest update using those settings, then have Carol sign into her own Quest account and use **Connect Google** herself. Request scopes: `openid`, `email`, `gmail.readonly`, and `calendar.events.owned`. Google's Gmail permission is broader than a single label; Quest's application restricts processing to the chosen custom label and rechecks every returned message's labels.
 7. Carol creates/applies a Gmail label such as `Quest Bookings`, selects it in Quest and saves settings. A Gmail filter can automatically apply the label to future incoming bookings. **Check booking messages**, inspect a suggestion, complete any date/time/duration, then add it. Verify the private appointment in both Quest and Google before using real client bookings at scale.
 
 Credentials belong in private hosting settings, never chat, source control or browser config. No additional Render service, public-mailbox forwarding address, Supabase service-role credential or client-message delivery provider is required for this milestone.

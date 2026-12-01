@@ -76,5 +76,13 @@ with sync_playwright() as p:
  assert any(c['action']=='complete' for c in calls);assert 'booking_code' not in page.url;assert page.evaluate('sessionStorage.getItem("quest-google-booking-flow-v1")') is None
  configured=False;page.locator('[data-gb-refresh]').click();page.locator('[data-gb-setup]').wait_for(state='visible');assert page.locator('[data-gb-connect]').is_disabled()
  page.goto('http://dashboard.test/setup/google-bookings.html');page.wait_for_function('!document.querySelector("#copy").disabled');sql=page.locator('#sql').input_value();assert sql.rstrip().endswith('-- END QUEST GOOGLE BOOKINGS SETUP');page.locator('#copy').click();assert 'copied' in page.locator('#status').inner_text() or 'selected' in page.locator('#status').inner_text()
+ # The owner helper generates a 32-byte key locally and keeps the same value on recopy.
+ before=len(calls);page.locator('#generateKey').click()
+ assert page.evaluate('atob(document.querySelector("#privateKey").value).length')==32
+ assert len(calls)==before
+ assert page.locator('#privateKey').get_attribute('type')=='password'
+ page.evaluate('window.firstGeneratedKey=document.querySelector("#privateKey").value')
+ page.locator('#generateKey').click();assert page.evaluate('document.querySelector("#privateKey").value===window.firstGeneratedKey')
+ assert page.evaluate('!Object.values(localStorage).includes(document.querySelector("#privateKey").value)&&!Object.values(sessionStorage).includes(document.querySelector("#privateKey").value)')
  assert not errors,errors
  browser.close();print('PASS Google booking UI: real private calendar panel, custom labels with unsaved settings, explicit checks and reviewed duration, retry/offline preservation, mobile 320/390px, account isolation/late responses, redirect + PKCE cleanup, missing-config honesty and complete SQL copy. Transport fixtures only.')
