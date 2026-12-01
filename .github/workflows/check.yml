@@ -68,6 +68,7 @@ jobs:
           python tests/personal-workspace-browser.py
           python tests/personal-calendar-browser.py
           python tests/private-quotes-browser.py
+          python tests/ki-lifestyle-preview-browser.py
           python tests/google-bookings-browser.py
           python tests/quest-preview-browser.py
           python tests/sidebar-sections-browser.py

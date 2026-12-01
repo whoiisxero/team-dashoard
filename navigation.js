@@ -1,6 +1,7 @@
 /* Shared sidebar appearance; page permissions and navigation stay with the app. */
 window.QuestNavigation=(()=>{
  const pages={
+  kiLifestylePreview:['🌸','#c4a1ff','Ki Lifestyle preview'],
   eventPulse:['🕸️','#fb923c','Event Pulse'],
   weedDiary:['🌿','#86d58c','Weed diary'],
   questLab:['✺','#7aeadb','Quest Lab'],
@@ -21,7 +22,7 @@ window.QuestNavigation=(()=>{
  const sectionDefinitions=[
   ['work','Work',['myDay','dashboard','projects','goals','files','eventPulse','activity','notifications']],
   ['studios','Studios',['fragilePersonal','weedDiary','ngl']],
-  ['business','Business',['businessStudio','writing','quotes','invoices','expenses']],
+  ['business','Business',['kiLifestylePreview','businessStudio','writing','quotes','invoices','expenses']],
   ['tools','Tools',['search','trading','globe','questLab','questPreview']],
   ['settings','Settings',['personalSetup','members']]
  ];

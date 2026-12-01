@@ -20,6 +20,7 @@ window.createTeamAccess = ({getData, refresh, toast, request:runRequest=async va
     if(policy?.private_fragile_owner_id)return ['fragilePersonal','notifications'].includes(view);
     if(view==='overview')return true;
     if(!policy)return false;
+    if(view==='kiLifestylePreview')return policy.is_admin===true&&!policy.studio_only_project_id&&!policy.private_fragile_owner_id;
     if(view==='eventPulse')return policy.ready===true&&!policy.personal_only&&!policy.studio_only_project_id&&!policy.private_fragile_owner_id&&!!(policy.is_admin||getData().projects.length);
     if(view==='questLab')return !!(policy.is_admin||policy.can_use_trading_lab)&&!policy.studio_only_project_id&&!policy.private_fragile_owner_id;
     if(policy.studio_only_project_id)return ['fragile','notifications'].includes(view);

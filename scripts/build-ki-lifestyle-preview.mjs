@@ -1,0 +1,12 @@
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const destination=path.resolve(process.argv[2]||path.join(root,'test-results/Ki-Lifestyle-Owner-Preview.html'));
+const css=await readFile(path.join(root,'ki-lifestyle-preview.css'),'utf8');
+const logo='data:image/png;base64,'+(await readFile(path.join(root,'assets/ki-lifestyle/ki-lifestyle-logo.png'))).toString('base64');
+const documentJs=await readFile(path.join(root,'quote-document.js'),'utf8');
+const previewJs=(await readFile(path.join(root,'ki-lifestyle-preview.js'),'utf8')).replaceAll('/assets/ki-lifestyle/ki-lifestyle-logo.png',logo);
+if(/<\/script/i.test(documentJs+previewJs)||/<\/style/i.test(css))throw Error('Unexpected closing tag in preview source.');
+const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; base-uri 'none'; form-action 'none'"><title>Ki Lifestyle · Owner layout preview</title><style>body{margin:0;background:#eee8f2;padding:24px;font-family:system-ui,sans-serif}main{max-width:1180px;margin:auto}@media(max-width:560px){body{padding:10px}}${css}</style></head><body><main id="kiPreviewMount"></main><script>${documentJs}\n${previewJs}\nwindow.kiPreview=window.mountKiLifestylePreview(document.getElementById('kiPreviewMount'),{getAccess:()=>({id:'local-layout-preview',isOwner:true})});window.kiPreview.activate();</script></body></html>`;
+await mkdir(path.dirname(destination),{recursive:true});await writeFile(destination,html);console.log('Wrote offline Ki Lifestyle layout preview with sample content: '+destination);

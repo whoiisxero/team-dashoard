@@ -1,7 +1,7 @@
 /* Printable Ki Lifestyle documents use saved data only; no external fonts or requests. */
-window.createQuestQuoteDocument=()=>{
+window.createQuestQuoteDocument=({logoSource=null}={})=>{
  const windows=new Set();let logoData=null;
- function loadLogo(){if(!logoData)logoData=fetch('/assets/ki-lifestyle/ki-lifestyle-logo.png',{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Logo unavailable');return r.blob();}).then(blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Logo unreadable'));reader.readAsDataURL(blob);})).catch(error=>{logoData=null;throw error;});return logoData;}
+ function loadLogo(){if(typeof logoSource==='string'&&logoSource.startsWith('data:image/png;base64,'))return Promise.resolve(logoSource);if(!logoData)logoData=fetch('/assets/ki-lifestyle/ki-lifestyle-logo.png',{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('Logo unavailable');return r.blob();}).then(blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Logo unreadable'));reader.readAsDataURL(blob);})).catch(error=>{logoData=null;throw error;});return logoData;}
  const money=value=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(value/100);
  const day=value=>{
   if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return '';
