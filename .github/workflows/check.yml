@@ -48,6 +48,9 @@ jobs:
           node tests/weed-diary-chat-db.mjs
           node tests/private-chat-files-db.mjs
           node tests/daily-workflow-db.mjs
+          node tests/event-pulse-db.mjs
+          EVENT_PULSE_STEPS=1 node tests/event-pulse-db.mjs
+          node tests/event-pulse-server.mjs
           node tests/assistant-server.mjs
           node tests/assistant-tools-server.mjs
           node tests/research-server.mjs
@@ -89,6 +92,7 @@ jobs:
           python tests/forecast-live-browser.py
           node scripts/build-quest-lab-demo.mjs "$RUNNER_TEMP/quest-lab/Quest-Lab-Demo.html"
           QUEST_LAB_OUTPUT="$RUNNER_TEMP/quest-lab" python tests/quest-lab-demo-browser.py
+          python tests/event-pulse-browser.py
           python tests/assistant-browser.py
           python tests/assistant-tools-browser.py
           python tests/research-browser.py

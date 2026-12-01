@@ -83,6 +83,10 @@
     "api/event-assistant.mjs": {
       "maxDuration": 60,
       "includeFiles": "config.js"
+    },
+    "api/event-pulse.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "config.js"
     }
   }
 }

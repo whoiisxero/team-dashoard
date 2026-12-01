@@ -71,6 +71,12 @@ try:
   assert page.locator('#appUpdateNow').is_disabled()
   page.evaluate("document.querySelector('#qaInput').value='';document.querySelector('#qaInput').dispatchEvent(new Event('input',{bubbles:true}))")
   page.wait_for_function('!document.querySelector("#appUpdateNow").disabled')
+  # Closed Event Pulse dialogs keep session-only edits; updates must respect them too.
+  page.evaluate("document.querySelector('#eventPulse').dataset.appUnsent='true'")
+  page.wait_for_function('document.querySelector("#appUpdateNow").disabled')
+  assert page.evaluate('QuestApp.hasUnsentWork()')
+  page.evaluate("delete document.querySelector('#eventPulse').dataset.appUnsent")
+  page.wait_for_function('!document.querySelector("#appUpdateNow").disabled')
   with page.expect_navigation(wait_until='domcontentloaded'):
    page.locator('#appUpdateNow').click()
   page.wait_for_function('window.ready&&window.QuestApp');page.evaluate('navigator.serviceWorker.ready')
