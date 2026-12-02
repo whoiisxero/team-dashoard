@@ -31,7 +31,7 @@ window.createTeamAccess = ({getData, refresh, toast, request:runRequest=async va
     if(policy.personal_only)return ['notifications','privateChat','trading'].includes(view);
     if(view==='fragilePersonal')return !!policy.is_admin;
     if(view==='members')return !!policy.is_admin;
-    if(['fragile','loden','dusted','ngl'].includes(view))return getData().projects.some(p=>normal(p.name)===view)||policy.is_admin;
+    if(['fragile','loden','dusted','ngl','cryptink','groundxero'].includes(view))return getData().projects.some(p=>normal(p.name)===view)||policy.is_admin;
     return true;
   }
   function apply() {

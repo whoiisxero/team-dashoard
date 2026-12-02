@@ -12,6 +12,8 @@ Enrollment defaults to the display title Manager & CEO, the Fragile business nam
 
 The member can test the same quote/invoice and booking components using their own sample clients and appointments. Changing their own business name to a Ki Lifestyle test name exercises its PDF branding without accessing Carol's documents or Google account. Gmail import still requires Google Cloud/Vercel setup, test-user eligibility where applicable, and each member's own OAuth consent. Publishing app code or running the migration does not supply those credentials or connect any mailbox.
 
+The optional fourth CLI argument `studios` also installs cryptink and groundxero as private workstations for the existing owner and supplied member. That path preserves the member's existing project overrides. See [private-business-studios.md](private-business-studios.md) for the exact scope and activation checks.
+
 ## Validation
 
 The database check verifies repeatable enrollment, shared/Fragile access, private project exclusion, no owner privileges, record and credential isolation between owner/Carol/member, revocation, and rollback for a missing Auth user. The browser check exercises the standard Home/globe, navigation, private notes/calendar/documents, both PDF branding paths, setup states, account switching, mobile widths and capability revocation. Provider tests remain fixtures; a real Google booking round trip is a separate deployment check.

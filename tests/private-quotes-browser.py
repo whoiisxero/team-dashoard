@@ -40,7 +40,7 @@ with sync_playwright() as p:
  assert page.evaluate('accessTest.quotes.attempts.at(-1).quote_id')==first
  assert page.evaluate('accessTest.records.personal_quotes[0].total_cents')==66666
  assert page.locator('#quoteList script').count()==0
- page.locator('#quoteList button',has_text='Email draft').click();assert page.evaluate('accessTest.records.personal_quotes[0].content.status')=='draft';assert page.evaluate('testMailto.startsWith("mailto:client%40example.test?")')
+ page.locator('#quoteList .quote-more summary').click();page.locator('#quoteList button',has_text='Email draft').click();assert page.evaluate('accessTest.records.personal_quotes[0].content.status')=='draft';assert page.evaluate('testMailto.startsWith("mailto:client%40example.test?")')
  with page.expect_popup() as pop:page.locator('#quoteList button',has_text='Print / save PDF').click()
  printed=pop.value;printed.wait_for_load_state();printed.wait_for_function('document.querySelector(".document-logo")?.naturalWidth>0',timeout=8000);assert 'Ki Lifestyle' in printed.locator('body').inner_text();assert '<script>bad</script>' in printed.locator('body').inner_text();assert printed.locator('script').count()==0
  assert printed.locator('.document-logo').evaluate('(img)=>img.complete&&img.naturalWidth>0')
