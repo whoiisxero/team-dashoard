@@ -4,6 +4,7 @@ window.createTeamAccess = ({getData, refresh, toast, request:runRequest=async va
   let policy=null,epoch=0,profiles=[],saving=false,presenceTimer=null,presenceOwner=null;
   let sessionKey=null,presenceBusy=false,accessRequest=0,tradingOwner=null;
   const node=(tag,value,cls='')=>{const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;return el;};
+  const roleLabel=node('p','','hint');roleLabel.id='memberRoleLabel';roleLabel.hidden=true;$('homeWelcome').after(roleLabel);
   const workspaceSetup=node('p','','hint');workspaceSetup.id='memberWorkspaceSetup';
   const workspaceSetupText=node('span',''),workspaceSetupLink=node('a','Open owner setup');workspaceSetupLink.href='/setup-guide.html';workspaceSetupLink.target='_blank';workspaceSetupLink.rel='noopener noreferrer';workspaceSetup.append(workspaceSetupText,workspaceSetupLink);$('memberAccessControls').prepend(workspaceSetup);
   const normal=name=>name.trim().toLowerCase().replace(/\.$/,'');
@@ -25,8 +26,8 @@ window.createTeamAccess = ({getData, refresh, toast, request:runRequest=async va
     if(view==='questLab')return !!(policy.is_admin||policy.can_use_trading_lab)&&!policy.studio_only_project_id&&!policy.private_fragile_owner_id;
     if(policy.studio_only_project_id)return ['fragile','notifications'].includes(view);
     if(view==='weedDiary')return !!policy.is_admin||!!getData().weedDiaryRoom;
-    if(['kiMassage','kiLymphatic','kiMyofascial','kiFrequency','kiBodyRecovery','kiSports'].includes(view))return !!(policy.is_admin||policy.personal_only)&&/^ki\s+lifestyle/i.test(getData().businessName||'');
-    if(['personalHome','personalSetup','writing','business','personalCalendar','quotes','invoices','businessStudio','questPreview','globe'].includes(view))return !!(policy.is_admin||policy.personal_only);
+    if(['kiMassage','kiLymphatic','kiMyofascial','kiFrequency','kiBodyRecovery','kiSports'].includes(view))return !!(policy.is_admin||policy.personal_only||policy.personal_workspace_enabled)&&/^ki\s+lifestyle/i.test(getData().businessName||'');
+    if(['personalHome','personalSetup','writing','business','personalCalendar','quotes','invoices','businessStudio','questPreview','globe'].includes(view))return !!(policy.is_admin||policy.personal_only||policy.personal_workspace_enabled);
     if(policy.personal_only)return ['notifications','privateChat','trading'].includes(view);
     if(view==='fragilePersonal')return !!policy.is_admin;
     if(view==='members')return !!policy.is_admin;
@@ -34,6 +35,7 @@ window.createTeamAccess = ({getData, refresh, toast, request:runRequest=async va
     return true;
   }
   function apply() {
+    roleLabel.textContent=policy?.role_label||'';roleLabel.hidden=!roleLabel.textContent;
     for(const button of document.querySelectorAll('[data-view]'))button.hidden=!canView(button.dataset.view);
     if(policy?.personal_only)for(const button of document.querySelectorAll('.sidebar [data-view="personalHome"]'))button.hidden=true;
     if(policy?.studio_only_project_id||policy?.private_fragile_owner_id)for(const button of document.querySelectorAll('.sidebar [data-view=overview],.sidebar .logo'))button.hidden=true;
@@ -53,7 +55,7 @@ window.createTeamAccess = ({getData, refresh, toast, request:runRequest=async va
     $('budgetSubtitle')?.parentElement?.toggleAttribute('hidden',!policy?.shared_access);
     $('teamAccessNotice').hidden=!!policy;
     $('memberAccessControls').hidden=!policy?.is_admin;
-    $('formStudioShortcut').hidden=!policy?.is_admin;
+    $('formStudioShortcut').hidden=!(policy?.is_admin||(policy?.personal_workspace_enabled&&!policy?.personal_only&&!policy?.studio_only_project_id&&!policy?.private_fragile_owner_id));
     workspaceSetupText.textContent=policy?.personal_workspace_ready?'Private workspace features are installed. Use the owner setup page for calendar updates. ':'Private notes and personal-only workspaces need the latest database setup. ';
     $('members').hidden=!policy?.is_admin;
     $('memberCount')?.closest('.stat')?.toggleAttribute('hidden',!policy?.is_admin);

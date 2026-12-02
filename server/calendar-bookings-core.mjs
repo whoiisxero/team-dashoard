@@ -2,7 +2,7 @@ import {authenticateMember} from './member-session.mjs';
 import {providerFailure} from './assistant-core.mjs';
 import {createGoogleBookingProvider,googleBookingConfig,digest,issue} from './google-booking-provider.mjs';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-const allowed=p=>p?.personal_calendar_ready===true&&(p.is_admin||p.personal_only)&&!p.studio_only_project_id&&!p.private_fragile_owner_id;
+const allowed=p=>p?.personal_calendar_ready===true&&(p.is_admin||p.personal_only||p.personal_workspace_enabled)&&!p.studio_only_project_id&&!p.private_fragile_owner_id;
 const reply=(status,body)=>({status,headers:{'Cache-Control':'no-store, max-age=0','Content-Type':'application/json'},body});
 const safeConnection=c=>c?{email:c.google_email,label_id:c.label_id,label_name:c.label_name,time_zone:c.time_zone,sync_since:c.sync_since,last_sync_at:c.last_sync_at}:null;
 const validDay=value=>value==null||typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T12:00:00Z'))&&new Date(value+'T12:00:00Z').toISOString().slice(0,10)===value;

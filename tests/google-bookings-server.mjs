@@ -58,7 +58,11 @@ const req=(action,body={})=>({method:'POST',authorization:'Bearer '+token,origin
 let r=await service({method:'GET'});assert.equal(r.status,401);assert.equal(calls.length,0);
 const status=()=>service({method:'GET',authorization:'Bearer '+token});
 r=await status();assert.equal(r.status,200);assert.equal(r.body.connection,null);assert.equal(r.body.sync_mode,'manual');
-policy.personal_only=false;r=await service(req('connect'));assert.equal(r.status,403);policy.personal_only=true;
+policy.personal_only=false;r=await service(req('connect'));assert.equal(r.status,403);
+policy.personal_workspace_enabled=true;assert.equal((await status()).status,200);
+policy.studio_only_project_id=bid;assert.equal((await status()).status,403);delete policy.studio_only_project_id;
+policy.private_fragile_owner_id=other;assert.equal((await status()).status,403);delete policy.private_fragile_owner_id;
+policy.personal_workspace_enabled=false;assert.equal((await status()).status,403);policy.personal_only=true;
 r=await service(req('connect'));assert.equal(r.status,200);const flow=r.body,authorize=new URL(flow.url);assert.equal(authorize.origin,'https://accounts.google.com');assert.equal(authorize.searchParams.get('code_challenge_method'),'S256');assert(!flow.url.includes('private-client-secret'));
 r=await service(req('complete',{...flow,code:'fixture-code'}));assert.equal(r.status,200);assert(r.body.connected);assert(!JSON.stringify(r.body).includes('private-access-token'));assert(!connection.sealed_token.includes('private-refresh-token'));
 r=await service(req('complete',{...flow,code:'fixture-code'}));assert.equal(r.status,400);

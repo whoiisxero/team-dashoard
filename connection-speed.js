@@ -7,7 +7,7 @@ window.createQuestConnectionSpeed=({getData})=>{
  if(!globe||!info)return {sync:()=>{},reset:()=>{}};
  const stack=document.createElement('div');stack.className='world-sidepanels';info.before(stack);stack.append(panel,info);
  let owner=null,epoch=0,busy=false,controller=null,completed=null;
- const eligible=()=>!!getData().user?.id&&!!getData().policy?.is_admin;
+ const eligible=()=>{const d=getData();return !!d.user?.id&&!!(d.policy?.is_admin||(d.policy?.personal_workspace_enabled&&!d.policy?.personal_only&&!d.policy?.studio_only_project_id&&!d.policy?.private_fragile_owner_id));};
  const active=()=>!document.hidden&&!$('appShell').hidden&&!!panel.closest('.view.active');
  const current=(generation,uid)=>generation===epoch&&eligible()&&getData().user.id===uid;
  const format=value=>Number.isFinite(value)?new Intl.NumberFormat('en-ZA',{maximumFractionDigits:value<10?1:0}).format(value):'—';

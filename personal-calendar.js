@@ -2,7 +2,7 @@
 window.createPersonalCalendar=({getData,navigate,toast,refreshInbox=()=>{}})=>{
   const $=id=>document.getElementById(id);
   const node=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
-  const eligible=()=>!!(getData().policy?.is_admin||getData().policy?.personal_only);
+  const eligible=()=>!!(getData().policy?.is_admin||getData().policy?.personal_only||getData().policy?.personal_workspace_enabled);
   const ready=()=>eligible()&&!!getData().policy?.personal_calendar_ready;
   const zone=()=>getData().timeZone||'Africa/Johannesburg';
   const uuid=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));

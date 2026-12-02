@@ -60,7 +60,8 @@ window.QuestNavigation=(()=>{
   const policy=api.getPolicy?.();
   const personal=document.querySelector('#sidebar [data-view=personalCalendar]');
   if(personal){const target=policy?.personal_only?quickNav:archive;if(personal.parentElement!==target)target.append(personal);const label=policy?.personal_only?'Calendar':'My calendar';if(personal.querySelector('.nav-title')?.textContent!==label)decorate(personal,'personalCalendar',label);}
-  for(const nav of document.querySelectorAll('[data-navigation-tabs=home]'))if(nav.hidden!==!policy?.is_admin)nav.hidden=!policy?.is_admin;
+  const ownWorkspaceHome=!!(policy?.is_admin||(policy?.personal_workspace_enabled&&!policy?.personal_only&&!policy?.studio_only_project_id&&!policy?.private_fragile_owner_id));
+  for(const nav of document.querySelectorAll('[data-navigation-tabs=home]'))if(nav.hidden!==!ownWorkspaceHome)nav.hidden=!ownWorkspaceHome;
   if(projectDetails){const empty=![...projectDetails.querySelectorAll('button')].some(b=>visibleInSection(b,projectDetails));if(projectDetails.hidden!==empty)projectDetails.hidden=empty;}
   for(const section of sections.values()){const empty=![...section.querySelectorAll('button')].some(b=>visibleInSection(b,section));if(section.hidden!==empty)section.hidden=empty;}
   if(searchButton)searchButton.disabled=!uid||!policy;

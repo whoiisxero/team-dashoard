@@ -46,6 +46,7 @@ jobs:
           node tests/private-quotes-db.mjs
           node tests/google-bookings-db.mjs
           node tests/google-bookings-server.mjs
+          node tests/team-business-workspace-db.mjs
           node tests/private-chats-db.mjs
           node tests/weed-diary-chat-db.mjs
           node tests/private-chat-files-db.mjs
@@ -69,6 +70,7 @@ jobs:
           python tests/personal-calendar-browser.py
           python tests/private-quotes-browser.py
           python tests/ki-lifestyle-preview-browser.py
+          python tests/team-business-workspace-browser.py
           python tests/google-bookings-browser.py
           python tests/quest-preview-browser.py
           python tests/sidebar-sections-browser.py

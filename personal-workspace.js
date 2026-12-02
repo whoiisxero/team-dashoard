@@ -5,7 +5,7 @@ window.createPersonalWorkspace=({getData,navigate,toast,getRooms=()=>[],openChat
   let workspaceScope='',owner=null,epoch=0,loading=false,profile=null,notes=[],savedLook=null,refreshRequest=0,saving=false,workspaceReady=false;
   const fragileGuest=()=>!!getData().policy?.private_fragile_owner_id;
   const fragileWritable=()=>!fragileGuest()||!!getData().policy?.private_fragile_can_edit;
-  const eligible=()=>!!(getData().policy?.is_admin||getData().policy?.personal_only||fragileGuest());
+  const eligible=()=>!!(getData().policy?.is_admin||getData().policy?.personal_only||getData().policy?.personal_workspace_enabled||fragileGuest());
   const ready=()=>eligible()&&!!getData().policy?.personal_workspace_ready;
   const scopeKey=()=>[getData().user?.id,getData().policy?.private_fragile_owner_id||'',!!getData().policy?.private_fragile_can_edit].join('|');
   const current=(generation,uid)=>generation===epoch&&getData().user?.id===uid&&workspaceScope===scopeKey()&&ready();

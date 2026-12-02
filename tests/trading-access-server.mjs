@@ -15,6 +15,10 @@ for(const restriction of [{ready:false},{personal_only:true},{studio_only_projec
 }
 policy={ready:true,is_admin:true};profile.display_name='Quan';assert(allowed());
 profile.user_id=other;assert(!allowed());profile.user_id=uid;
+policy={ready:true,personal_workspace_enabled:true};profile.display_name='Ako';assert(allowed());
+for(const restriction of [{personal_only:true},{studio_only_project_id:other},{private_fragile_owner_id:other}]){
+ policy={ready:true,personal_workspace_enabled:true,...restriction};assert(!allowed());
+}
 policy={ready:true,is_admin:false};profile.display_name='Tertius';
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status});
 let fail=false;
