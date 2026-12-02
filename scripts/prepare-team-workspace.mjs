@@ -1,15 +1,25 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {prepareTeamWorkspacePrerequisites} from './prepare-team-workspace-prerequisites.mjs';
 const literal=value=>"'"+String(value).replaceAll("'","''")+"'";
 export async function prepareTeamWorkspace({email,name,business='Fragile',role='Manager & CEO'},destination=null){
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||!name?.trim()||name.length>80||!business?.trim()||business.length>100||role.length>80)throw Error('A valid email, welcome name, business name and role are required.');
  const migration=await readFile(new URL('../supabase/migrations/20261202_team_business_workspaces.sql',import.meta.url),'utf8');
+ const prerequisites=await prepareTeamWorkspacePrerequisites();
  const sql=`-- Run this COMPLETE query as postgres in Quest's Supabase SQL Editor.
 -- Enables one existing Auth user. Other members' private records remain private.
 rollback;
 reset role;
 begin;
+do $workspace_base$ begin
+ if current_user<>'postgres' then raise exception 'Select the postgres role and run the complete query.'; end if;
+ if to_regclass('public.member_access') is null or to_regclass('public.project_member_access') is null
+ or to_regclass('public.private_chat_rooms') is null or to_regclass('public.team_notifications') is null then
+  raise exception 'This is not the configured Quest project. Open the existing Quest Supabase project before running setup.';
+ end if;
+end $workspace_base$;
+${prerequisites}
 ${migration.replace(/^(?:begin;|commit;)\s*$/gm,'')}
 do $team_workspace$ declare person_id uuid; owner_id uuid; owner_name text; fragile_id uuid; chat_id uuid; begin
  if current_user<>'postgres' then raise exception 'Select the postgres role and run the complete query.'; end if;

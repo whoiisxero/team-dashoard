@@ -47,6 +47,7 @@ jobs:
           node tests/google-bookings-db.mjs
           node tests/google-bookings-server.mjs
           node tests/team-business-workspace-db.mjs
+          node tests/team-business-workspace-recovery-db.mjs
           node tests/private-chats-db.mjs
           node tests/weed-diary-chat-db.mjs
           node tests/private-chat-files-db.mjs
