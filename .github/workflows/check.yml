@@ -76,6 +76,7 @@ jobs:
           python tests/team-business-workspace-browser.py
           python tests/member-theme-browser.py
           python tests/private-studios-browser.py
+          python tests/studio-atmosphere-browser.py
           python tests/google-bookings-browser.py
           python tests/quest-preview-browser.py
           python tests/sidebar-sections-browser.py
