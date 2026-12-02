@@ -15,7 +15,9 @@ with sync_playwright() as p:
  def route(r):
   url=r.request.url
   if url=='http://dashboard.test/':return r.fulfill(body=html,content_type='text/html')
-  if '/api/' in url:calls.append(r.request.method);return r.fulfill(json={'configured':False})
+  if '/api/' in url:
+   calls.append(r.request.method)
+   return r.fulfill(json={'configured':False,**({'destinations':{'private_notes':False,'projects':[]}} if '/api/research' in url else {})})
   if url.startswith('http://dashboard.test/'):
    path=root/url.removeprefix('http://dashboard.test/').split('?')[0]
    if path.name in ['home.js','d3.min.js']:return r.fulfill(body='',content_type='application/javascript')

@@ -1,4 +1,5 @@
-if(!crypto.randomUUID)crypto.randomUUID=()=> '00000000-0000-4000-8000-'+String(Math.floor(Math.random()*1e12)).padStart(12,'0');
+// Match secure-context UUIDs even when a game test fixes Math.random for play.
+if(!crypto.randomUUID)crypto.randomUUID=()=>{const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');};
 const state=window.accessTest={failAccess:false,failPresence:false,writes:[],presenceReads:[],heartbeats:[],online:new Set(['tertius']),profiles:{
 quan:{ready:true,is_admin:true,project_mode:'all',shared_access:true,can_create_projects:true},
 tertius:{ready:true,is_admin:false,project_mode:'all',shared_access:true,can_create_projects:true},

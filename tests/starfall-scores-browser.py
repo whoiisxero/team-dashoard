@@ -54,11 +54,16 @@ with sync_playwright() as p:
     assert page.locator('#starfallLogRows tr').count()==1
     assert history()[0]['id']==first[0]['id']
     assert int(page.locator('#starfallBest').text_content())==9000
+    # The installed clock restarts at its initial wall time after reload.
+    # Keep the next flight later than the already saved one before testing
+    # newest-first ordering across reloads and other tabs.
+    page.clock.set_system_time(datetime.datetime.fromisoformat(first[0]['ended_at'].replace('Z','+00:00'))+datetime.timedelta(minutes=1))
     # Merge flights completed in another tab, remove duplicates and retain only 20.
     page.evaluate('''()=>{const key='quest-starfall-history-v1:quan',old=JSON.parse(localStorage.getItem(key));const rows=Array.from({length:25},(_,i)=>({id:'other-tab-'+i,score:100+i,sector:1,duration_seconds:20,ended_at:new Date(Date.UTC(2026,10,2,8,i)).toISOString()}));localStorage.setItem(key,JSON.stringify([...old,...rows,rows[0]]));}''')
     page.locator('#starfallStart').click();page.clock.run_for(25000);state('over')
     saved=history();assert len(saved)==20 and len({r['id'] for r in saved})==20
     assert saved[0]['id']!=first[0]['id'] and any(r['id']==first[0]['id'] for r in saved)
+    assert saved[0]['ended_at']>first[0]['ended_at']
     assert page.locator('#starfallLogRows tr').count()==20
     assert page.locator('#starfallLogCount').text_content()=='20 flights'
     # Storage failures retain the new score for this visit and disclose the limit.
