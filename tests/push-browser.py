@@ -85,6 +85,14 @@ with sync_playwright() as p:
  setup=Path(downloaded.value.path()).read_text();assert setup.endswith('-- END COMPLETE QUEST PUSH ACTIVATION\n');assert "select public.quest_configure_push('" in setup
  with page.expect_download() as downloaded:page.locator('#downloadEnv').click()
  private_env=Path(downloaded.value.path()).read_text();assert private_env.count('\n')==3 and 'WEB_PUSH_PRIVATE_KEY=' in private_env
+ # Reuse the saved dispatch secret without replacing the member-facing VAPID keys.
+ page.locator('#existingSecret').fill('invalid');page.locator('#useExisting').click();assert page.locator('#copySql').is_disabled()
+ saved_secret='d'*64;page.locator('#existingSecret').fill(saved_secret);page.locator('#useExisting').click();assert page.locator('#downloadEnv').is_disabled()
+ assert page.locator('#publicKey').input_value()=='' and page.locator('#privateKey').input_value()==''
+ with page.expect_download() as downloaded:page.locator('#downloadSql').click()
+ setup=Path(downloaded.value.path()).read_text();assert "quest_configure_push('"+saved_secret+"')" in setup
+ assert 'create extension if not exists pg_cron;' in setup and 'create extension if not exists pg_net with schema extensions;' in setup
+ assert setup.endswith('-- END COMPLETE QUEST PUSH ACTIVATION\n')
  b.close();server.shutdown()
 print('PASS push UI: no automatic prompt, explicit enable, per-device categories, test acceptance wording, disable, shared-account binding cleanup, permission/setup failures and 320/390px layouts. Transport mocked.')
 print('PASS real service worker: push payload handling, neutral text, opaque IndexedDB binding, stale-account suppression and actual local key/activation downloads. No provider delivery performed.')
