@@ -26,7 +26,7 @@ with sync_playwright() as p:
   if url=='http://localhost/':return r.fulfill(body=html,content_type='text/html')
   if '/api/push' in url:
    d=r.request.post_data_json;state['requests'].append(d);a=d['action']
-   if a=='config':return r.fulfill(json={'configured':state['configured'],'public_key':base64.urlsafe_b64encode(b'\x04'+b'a'*64).decode().rstrip('=')})
+   if a=='config':return r.fulfill(json={'configured':state['configured'],'public_key':base64.urlsafe_b64encode(b'\x04'+b'a'*64).decode().rstrip('='),'message':state.get('setup_message')})
    if a=='save':state['enabled']=True;state['owner']='quan';return r.fulfill(json={'enabled':True,'binding':'00000000-0000-4000-8000-000000000001'})
    if a=='status':return r.fulfill(json={'enabled':state['enabled'],'binding':'00000000-0000-4000-8000-000000000001','messages':True,'work':False,'reminders':True})
    if a=='remove':state['enabled']=False;return r.fulfill(json={'enabled':False})
@@ -54,6 +54,8 @@ with sync_playwright() as p:
  state['enabled']=False;page.evaluate("inboxTest.switchUser('tertius')");page.wait_for_function('document.querySelector("[data-push-status]").textContent.includes("off for this account")');assert page.evaluate('pushTest.binding') is None;assert page.evaluate('pushTest.unsubscribed')>=2
  assert page.evaluate('pushTest.requests')==1
  state['configured']=False;page.locator('[data-push-refresh]').click();page.wait_for_function('document.querySelector("[data-push-status]").textContent.includes("owner activation")');assert page.locator('[data-push-enable]').is_disabled()
+ state['setup_message']='This Vercel deployment is missing: SUPABASE_SERVICE_ROLE_KEY. Link it to Quest Production, then redeploy.';page.locator('[data-push-refresh]').click();page.wait_for_function('document.querySelector("[data-push-status]").textContent.includes("SUPABASE_SERVICE_ROLE_KEY")');assert page.locator('[data-push-enable]').is_disabled()
+ state['setup_message']='Supabase background push is not active. Run the complete activation SQL.';page.locator('[data-push-refresh]').click();page.wait_for_function('document.querySelector("[data-push-status]").textContent.includes("background push is not active")')
  state['configured']=True;page.evaluate("pushTest.permission='denied'");page.locator('[data-push-refresh]').click();page.wait_for_function('document.querySelector("[data-push-status]").textContent.includes("blocked")');assert page.locator('[data-push-enable]').is_disabled()
  assert not errors,errors;b.close()
  # Exercise the actual built service worker and IndexedDB, without a provider or subscription.

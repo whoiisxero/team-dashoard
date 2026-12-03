@@ -1,5 +1,5 @@
 import webpush from 'web-push';
-import {timingSafeEqual} from 'node:crypto';
+import {timingSafeEqual,createECDH} from 'node:crypto';
 import {authenticateMember} from './member-session.mjs';
 export const PUSH_ORIGIN='https://team-dashoard-kvdd.vercel.app';
 const result=(status,body)=>({status,headers:{'Cache-Control':'no-store, max-age=0','Content-Type':'application/json'},body});
@@ -16,14 +16,21 @@ export function pushPayload(context,test=false){return JSON.stringify({v:1,bindi
 export function createPushService({getConfig,env=process.env,fetchImpl=globalThis.fetch,send=webpush.sendNotification.bind(webpush)}){
  return async({method,authorization,origin,body={}})=>{
   try{
-   const publicKey=env.WEB_PUSH_PUBLIC_KEY,privateKey=env.WEB_PUSH_PRIVATE_KEY,secret=env.QUEST_PUSH_DISPATCH_SECRET,serviceKey=env.SUPABASE_SERVICE_ROLE_KEY;
-   const configured=/^[\w-]{87}$/.test(publicKey||'')&&/^[\w-]{43}$/.test(privateKey||'')&&/^[a-f0-9]{64}$/.test(secret||'')&&!!serviceKey;
+   const names=['WEB_PUSH_PUBLIC_KEY','WEB_PUSH_PRIVATE_KEY','QUEST_PUSH_DISPATCH_SECRET','SUPABASE_SERVICE_ROLE_KEY'];
+   const [publicKey,privateKey,secret,serviceKey]=names.map(name=>String(env[name]||'').trim());
+   const missing=names.filter((_,i)=>![publicKey,privateKey,secret,serviceKey][i]);
+   const invalid=[];
+   if(publicKey&&!/^[\w-]{87}$/.test(publicKey))invalid.push(names[0]);
+   if(privateKey&&!/^[\w-]{43}$/.test(privateKey))invalid.push(names[1]);
+   if(secret&&!/^[a-f0-9]{64}$/.test(secret))invalid.push(names[2]);
+   let pairValid=false;if(publicKey&&privateKey&&!invalid.length)try{const curve=createECDH('prime256v1');curve.setPrivateKey(Buffer.from(privateKey,'base64url'));pairValid=equal(curve.getPublicKey().toString('base64url'),publicKey);}catch{}
+   const configured=!missing.length&&!invalid.length&&pairValid;
    if(method!=='POST')return result(405,{message:'Use a signed-in push action.'});
    if(!body||typeof body!=='object'||Array.isArray(body))return result(400,{message:'Choose a device push action.'});
    const options={TTL:3600,timeout:5000,urgency:'normal',vapidDetails:{subject:PUSH_ORIGIN,publicKey,privateKey}};
    async function rpc(config,headers,name,args){
     let r,data;try{r=await fetchImpl(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(args),cache:'no-store',signal:AbortSignal.timeout(6500)});data=await r.json();}catch{throw {status:503,message:'Push setup or delivery could not be checked. Retry when connected.'};}
-    if(!r.ok)throw {status:data?.code==='54000'?429:503,message:['PGRST202','42P01','42883'].includes(data?.code)?'Device push needs the owner’s database setup.':data?.code==='54000'?'Wait a minute before sending another test.':'Push changes were not confirmed. Refresh your sign-in and retry.'};return data;
+    if(!r.ok)throw {status:data?.code==='54000'?429:503,code:data?.code,message:['PGRST202','42P01','42883'].includes(data?.code)?'Device push needs the owner’s database setup.':data?.code==='54000'?'Wait a minute before sending another test.':'Push changes were not confirmed. Refresh your sign-in and retry.'};return data;
    }
    // The private wake token cannot be used for member/device operations.
    if(body.action==='dispatch'){
@@ -39,7 +46,24 @@ export function createPushService({getConfig,env=process.env,fetchImpl=globalThi
    }
    const auth=await authenticateMember({authorization,getConfig,fetchImpl});if(auth.response)return auth.response;
    if(origin&&origin!==PUSH_ORIGIN)return result(403,{message:'Open push settings from Quest.'});
-   if(body.action==='config'){const ready=configured&&await rpc(auth.config,auth.headers,'quest_push_ready',{});return result(200,{configured:!!ready,public_key:ready?publicKey:null});}
+   if(body.action==='config'){
+    const owner=auth.policy.is_admin===true;
+    const blocked=(code,message)=>result(200,{configured:false,public_key:null,setup_code:code,message:owner?message:'Device push needs owner activation. Ask your workspace owner to check push setup; in-app notifications still work.'});
+    if(missing.length)return blocked('hosting_missing','This Vercel deployment is missing: '+missing.join(', ')+'. Link the variables to Quest Production, then redeploy.');
+    if(invalid.length)return blocked('hosting_invalid','Check the saved value format for '+invalid.join(', ')+'. Use the generated values, then redeploy Quest.');
+    if(!pairValid)return blocked('keys_mismatch','WEB_PUSH_PUBLIC_KEY and WEB_PUSH_PRIVATE_KEY do not form a matching push key pair. Save both values from the same generated pair, then redeploy.');
+    try{
+     const ready=await rpc(auth.config,auth.headers,'quest_push_ready',{});
+     if(!ready)return blocked('background_inactive','Supabase background push is not active. Run the complete activation SQL with your existing dispatch secret until it returns “Quest push dispatch active”.');
+     // A nonexistent delivery checks the private server credential without claiming or sending work.
+     try{const probe='00000000-0000-4000-8000-000000000000';await rpc(auth.config,{apikey:serviceKey,Authorization:'Bearer '+serviceKey,'Content-Type':'application/json'},'quest_push_context',{delivery:probe,claim_token:probe});}
+     catch(error){if(['PGRST202','42P01','42883'].includes(error.code))return blocked('database_missing','Supabase push delivery functions are missing. Run the complete activation SQL from the owner activation guide.');return blocked('server_access_unavailable','Quest could not verify server delivery access. Check SUPABASE_SERVICE_ROLE_KEY is the private legacy service_role key from this same Supabase project, then redeploy.');}
+     return result(200,{configured:true,public_key:publicKey,setup_code:'ready'});
+    }catch(error){
+     if(['PGRST202','42P01','42883'].includes(error.code))return blocked('database_missing','Supabase push storage is missing. Run the complete activation SQL from the owner activation guide.');
+     return blocked('database_unavailable','Quest could not verify Supabase push scheduling. Refresh your sign-in and retry; check that the activation query completed successfully.');
+    }
+   }
    if(!configured)return result(503,{message:'Device push needs the owner’s hosting setup.'});
    if(!validPushEndpoint(body.endpoint||body.subscription?.endpoint||''))return result(400,{message:'This browser returned an unsupported push service.'});
    if(body.action==='test'){

@@ -21,6 +21,7 @@ window.createQuestPushNotifications=({getClient,getUser,host})=>{
   if(!supported()){status(ios()?'Install Quest on your home screen, then open it there to enable notifications.':'Push notifications need a supported browser over HTTPS. Your in-app inbox still works.');return;}
   const config=await request('config');if(!current(e,id))return;configured=config.configured;publicKey=config.public_key;$('[data-push-guide]').hidden=configured;const r=await registration();if(!current(e,id))return;subscription=await r.pushManager.getSubscription();if(!current(e,id))return;
   const saved=configured&&subscription?await request('status',{endpoint:subscription.endpoint}):null;if(!current(e,id))return;enabled=!!saved?.enabled;binding=saved?.binding||null;
+  if(!configured){await bind(null).catch(()=>{});if(current(e,id))status(config.message||'Device push needs owner activation. In-app notifications continue to work.');return;}
   await bind(enabled?binding:null);if(!current(e,id))return;
   if(enabled){for(const key of ['messages','work','reminders'])form.elements[key].checked=saved[key];status('Enabled on this device. Only your accessible unread updates can create alerts.');}
   else status(!configured?'Device push needs owner activation. In-app notifications continue to work.':Notification.permission==='denied'?'Notifications are blocked. Allow them in browser or device settings, then retry.':'Push is off for this account on this device. Choose Enable when you’re ready.');
