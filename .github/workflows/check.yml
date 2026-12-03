@@ -23,6 +23,7 @@ jobs:
         run: |
           python -m pip install playwright==1.62.0 pillow
           python -m playwright install --with-deps chromium
+          npm ci --ignore-scripts
           npm install --prefix "$RUNNER_TEMP/quest-db" --no-save @electric-sql/pglite@0.3.14
           python - <<'PY'
           import os
@@ -36,6 +37,8 @@ jobs:
       - name: Build and test database permissions
         run: |
           node scripts/build.mjs
+          node tests/push-db.mjs
+          node tests/push-server.mjs
           node tests/member-access-db.mjs
           node tests/project-edit-access-db.mjs
           node tests/dusted-threads-db.mjs
@@ -97,6 +100,7 @@ jobs:
           python tests/private-fragile-sharing-browser.py
           python tests/calendar-edit.py
           python tests/notifications-browser.py
+          python tests/push-browser.py
           python tests/daily-workflow-browser.py
           python tests/task-status-browser.py
           python tests/mobile-layout-browser.py

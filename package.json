@@ -1,0 +1,8 @@
+{
+  "name": "quest-team-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "node scripts/build.mjs"},
+  "dependencies": {"web-push": "3.6.7"},
+  "devDependencies": {"@electric-sql/pglite": "0.3.14"}
+}

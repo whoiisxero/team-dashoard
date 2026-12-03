@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {createECDH,randomBytes} from 'node:crypto';
+const db=new PGlite(),id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+process.on('uncaughtException',e=>{console.error(e.message,e.where||'');process.exit(1);});
+const [owner,member,personal,studio,guest,outsider,fragile,dusted,room]=[1,2,3,4,5,6,10,11,20].map(id);
+await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key,email text);
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+create function auth.role() returns text language sql stable as $$select nullif(current_setting('request.jwt.claim.role',true),'')$$;
+grant usage on schema auth to authenticated,anon,service_role;grant execute on all functions in schema auth to authenticated,anon,service_role;create publication supabase_realtime;
+create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets(id),name text,unique(bucket_id,name));
+alter table storage.objects enable row level security;grant usage on schema storage to authenticated,anon;grant select,insert,update,delete on storage.objects to authenticated;`);
+const sql=async f=>readFile(new URL('../supabase/'+f,import.meta.url),'utf8');
+await db.exec((await sql('schema.sql')).replaceAll('\r\n','\n').replaceAll('do $\n','do $$$$\n').replaceAll('end $;','end $$$$;'));
+for(const f of ['project-workspaces.sql','fragile-studio.sql','notifications.sql','member-access.sql','private-chats.sql',
+ 'migrations/20261021_daily_workflow.sql','migrations/20261026_project_edit_access.sql','migrations/20261028_personal_workspaces.sql',
+ 'migrations/20261028_personal_calendar.sql','migrations/20261105_direct_chats.sql','migrations/20261106_studio_only_members.sql','migrations/20261112_private_fragile_sharing.sql'])await db.exec(await sql(f));
+await db.exec(`insert into auth.users(id) values('${owner}'),('${member}'),('${personal}'),('${studio}'),('${guest}'),('${outsider}');
+insert into team_members(user_id,display_name) values('${owner}','Owner'),('${member}','Member'),('${personal}','Carol'),('${studio}','Studio'),('${guest}','Guest');
+insert into member_access(user_id,is_admin,project_mode,shared_access,personal_only) values('${owner}',true,'all',true,false),('${member}',false,'selected',false,false),('${personal}',false,'selected',false,true),('${studio}',false,'selected',false,false),('${guest}',false,'selected',false,false);
+insert into projects(id,name) values('${fragile}','Fragile'),('${dusted}','Dusted.');
+insert into project_member_access values('${member}','${fragile}',true),('${studio}','${fragile}',true);
+update member_access set studio_only_project_id='${fragile}' where user_id='${studio}';
+update member_access set private_fragile_owner_id='${owner}' where user_id='${guest}';
+insert into private_chat_rooms(id,room_key,name,project_id,created_by) values('${room}','private-room','Private','${fragile}','${owner}');
+insert into private_chat_members values('${room}','${owner}'),('${room}','${member}');
+delete from team_notifications;`);
+const migration=await sql('migrations/20261203_web_push.sql');await db.exec(migration);await db.exec(migration);
+const actor=async(uid=null,role='authenticated')=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claim.role',$2,false)",[uid||'',uid?role:'']);if(uid)await db.exec('set role '+role);};
+const rows=async(q,a=[])=>(await db.query(q,a)).rows;
+const rpc=async(name,args=[])=>Object.values((await rows(`select ${name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) result`,args))[0])[0];
+const curve=createECDH('prime256v1');curve.generateKeys();const key=curve.getPublicKey().toString('base64url'),auth=randomBytes(16).toString('base64url');
+const endpoint=n=>'https://fcm.googleapis.com/fcm/send/push-test-'+n;
+const save=async(n,op='save',prefs=[true,true,true])=>rpc('quest_push_device',[endpoint(n),key,auth,...prefs,op]);
+await actor(owner);await save(1);await actor(member);let saved=await save(2);assert(saved.enabled&&saved.binding);
+await actor(personal);await save(3);await actor(studio);await save(4);await actor(guest);await save(5);
+await actor(outsider);await assert.rejects(save(6),/Membership/);
+await actor(member);await assert.rejects(rpc('quest_push_claim'),/permission denied/);await assert.rejects(rows('select * from quest_push_subscriptions'),/permission denied/);await assert.rejects(rows('select * from quest_push_dispatch_config'),/permission denied/);
+await assert.rejects(rpc('quest_push_device',['https://localhost/secret',key,auth,true,true,true,'save']),/Invalid device/);
+await actor(null);let count=100;
+async function notice(to,scope,project=null,extra={}){const nid=id(count++);await rows(`insert into team_notifications(id,recipient_id,actor_name,source_table,source_id,action,item_title,project_id,access_scope,private_room_id,personal_event_id,notification_type) values($1,$2,'Private actor',$3,'source','INSERT','Never in push payload',$4,$5,$6,$7,$8)`,[nid,to,extra.source||'tasks',project,scope,extra.room||null,extra.event||null,extra.type||'activity']);return nid;}
+const valid=await notice(member,'project',fragile);await notice(member,'project',dusted);await notice(personal,'project',fragile);await notice(studio,'project',fragile);await notice(studio,'shared');await notice(guest,'project',fragile);
+assert.equal((await rows('select count(*)::int n from quest_push_deliveries'))[0].n,2,'Only current recipients/project access enter queue');
+const privateNotice=await notice(member,'private_chat',null,{source:'private_chat_messages',room});
+await notice(studio,'private_chat',null,{source:'private_chat_messages',room});
+await rows(`insert into personal_calendar_events(id,owner_id,title,event_date,event_time) values($1,$2,'Carol private event','2030-01-01','12:00')`,[id(30),personal]);
+await rows('insert into notification_preferences(user_id) values($1) on conflict do nothing',[personal]);
+await notice(personal,'personal_event',null,{event:id(30),type:'reminder'});await notice(owner,'personal_event',null,{event:id(30),type:'reminder'});
+await actor(member);const test=await rpc('quest_push_test',[endpoint(2)]);assert(test.endpoint===endpoint(2)&&test.binding===saved.binding);await assert.rejects(rpc('quest_push_test',[endpoint(2)]),/Wait a minute/);await assert.rejects(rpc('quest_push_test',[endpoint(1)]),/Enable this device/);
+await actor(null);const before=(await rows('select count(*)::int n from quest_push_deliveries'))[0].n;
+await actor(member);await save(2,'save',[false,true,false]);await actor(null);await notice(member,'project',fragile,{source:'brand_messages'});assert.equal((await rows('select count(*)::int n from quest_push_deliveries'))[0].n,before);
+await actor(id(999),'service_role');const jobs=await rpc('quest_push_claim',[25]);assert(jobs.length>=3);
+const contexts=[];for(const job of jobs){const ctx=await rpc('quest_push_context',[job.id,job.lease]);if(ctx)contexts.push({job,ctx});}
+assert(contexts.some(x=>x.ctx.notification_id===valid));assert(!contexts.some(x=>x.ctx.notification_id===privateNotice),'Changed message preference suppresses queued alerts');
+const memberJob=contexts.find(x=>x.ctx.notification_id===valid);await actor(null);await rows('delete from project_member_access where user_id=$1',[member]);await actor(id(999),'service_role');assert.equal(await rpc('quest_push_context',[memberJob.job.id,memberJob.job.lease]),null,'Revoked project access checked after claim');
+await actor(null);await rows('insert into project_member_access values($1,$2,true)',[member,fragile]);await actor(member);await save(2);await actor(null);const privateNew=await notice(member,'private_chat',null,{source:'private_chat_messages',room});
+await actor(id(999),'service_role');const privateJobs=await rpc('quest_push_claim',[25]);let privateJob;for(const j of privateJobs){const c=await rpc('quest_push_context',[j.id,j.lease]);if(c?.notification_id===privateNew)privateJob=j;}assert(privateJob);
+await actor(null);await rows('delete from private_chat_members where user_id=$1',[member]);await actor(id(999),'service_role');assert.equal(await rpc('quest_push_context',[privateJob.id,privateJob.lease]),null,'Private room membership rechecked before sending');
+await actor(null);const readNotice=await notice(member,'project',fragile);await rows('update team_notifications set read_at=now() where id=$1',[readNotice]);await actor(id(999),'service_role');assert(!(await rpc('quest_push_claim',[25])).length);
+const finishJob=contexts.find(x=>x.ctx.endpoint===endpoint(4));await rpc('quest_push_finish',[finishJob.job.id,id(999),'sent']);await actor(null);assert.equal((await rows('select state from quest_push_deliveries where id=$1',[finishJob.job.id]))[0].state,'processing');
+await actor(id(999),'service_role');await rpc('quest_push_finish',[finishJob.job.id,finishJob.job.lease,'expired']);await actor(null);assert.equal((await rows('select count(*)::int n from quest_push_subscriptions where owner_id=$1',[studio]))[0].n,0);
+// On a shared device the new explicit opt-in atomically retires the prior account's queued alerts.
+await notice(member,'project',fragile);await actor(personal);const rebound=await save(2);assert.notEqual(rebound.binding,saved.binding);await actor(null);assert.equal((await rows('select count(*)::int n from quest_push_deliveries d join quest_push_subscriptions s on s.id=d.subscription_id where s.endpoint=$1',[endpoint(2)]))[0].n,0);
+await actor(null);await rows('delete from member_access where user_id=$1',[personal]);await actor(personal);await assert.rejects(save(2,'status'),/Membership/);
+await actor(null);await db.exec('set role anon');await assert.rejects(rpc('quest_push_device',[endpoint(1)]),/permission denied/);
+// Retries/expired leases are bounded; read/old alerts cannot be revived by a stale worker.
+await actor(null);await db.exec('delete from quest_push_deliveries');const retryNotice=await notice(owner,'project',fragile);
+await actor(id(999),'service_role');const first=(await rpc('quest_push_claim',[10]))[0];await actor(null);await rows("update quest_push_deliveries set lease_until=now()-interval '1 second' where id=$1",[first.id]);
+await actor(id(999),'service_role');const second=(await rpc('quest_push_claim',[10]))[0];assert.notEqual(first.lease,second.lease);await rpc('quest_push_finish',[first.id,first.lease,'sent']);
+await rpc('quest_push_finish',[second.id,second.lease,'retry']);await actor(null);await rows("update quest_push_deliveries set available_at=now()-interval '1 second' where id=$1",[second.id]);
+await actor(id(999),'service_role');const third=(await rpc('quest_push_claim',[10]))[0];await rpc('quest_push_finish',[third.id,third.lease,'retry']);await actor(null);assert.equal((await rows('select state,attempts from quest_push_deliveries where id=$1',[third.id]))[0].state,'failed');
+await notice(owner,'project',fragile);await rows("update quest_push_deliveries set created_at=now()-interval '25 hours' where state='pending'");await actor(id(999),'service_role');assert.deepEqual(await rpc('quest_push_claim',[10]),[]);
+// Stub only the managed extension boundaries, and execute the real scheduling/wake functions.
+await actor(null);await db.exec(`create schema cron;create table cron.job(jobid bigserial,jobname text,active boolean default true,schedule text,command text);
+create function cron.schedule(text,text,text) returns bigint language sql as $$insert into cron.job(jobname,schedule,command) values($1,$2,$3) returning jobid$$;
+create schema net;create table net.calls(url text,headers jsonb,body jsonb);
+create function net.http_post(url text,body jsonb default '{}',params jsonb default '{}',headers jsonb default '{}',timeout_milliseconds integer default 1000) returns bigint language sql as $$insert into net.calls values($1,$4,$2);select 1::bigint$$;`);
+const dispatchSecret='a'.repeat(64);assert.equal(await rpc('quest_configure_push',[dispatchSecret]),'Quest push dispatch active');await rpc('quest_configure_push',[dispatchSecret]);assert.equal((await rows('select count(*)::int n from cron.job'))[0].n,1);
+await actor(owner);assert.equal(await rpc('quest_push_ready'),true);await assert.rejects(rpc('quest_configure_push',[dispatchSecret]),/permission denied/);
+await actor(null);await rpc('quest_push_wake');await rpc('quest_push_wake');const wakes=await rows('select * from net.calls');assert.equal(wakes.length,1);assert.equal(wakes[0].headers.Authorization,'Bearer '+dispatchSecret);assert.deepEqual(wakes[0].body,{action:'dispatch'});
+await rows('update cron.job set active=false');await actor(owner);assert.equal(await rpc('quest_push_ready'),false);
+console.log('PASS push database: all member types can opt in; recipient isolation, project/private room revocation before delivery, private calendar owner, preferences, unread suppression, lease protection, expired devices, shared-device rebinding, no subscription/config exposure and repeatable migration.');await db.close();

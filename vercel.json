@@ -77,6 +77,10 @@
   "outputDirectory": "dist",
   "framework": null,
   "functions": {
+    "api/push.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "config.js"
+    },
     "api/trading-access.mjs": {
       "maxDuration": 30,
       "includeFiles": "config.js"

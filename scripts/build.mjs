@@ -10,6 +10,7 @@ import {prepareDirectChat} from './prepare-direct-chat.mjs';
 import {prepareProductivitySetup} from './prepare-productivity-setup.mjs';
 import {prepareWeedDiaryUploads} from './prepare-weed-diary-uploads.mjs';
 import {writeGoogleBookingsSetup} from './prepare-google-bookings.mjs';
+import {writePushSetup} from './prepare-push-setup.mjs';
 import {writeEventPulseSteps} from './prepare-event-pulse-steps.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url)),output=path.join(root,'dist');
 const hash=value=>createHash('sha256').update(value).digest('hex').slice(0,16);
@@ -41,6 +42,7 @@ for(const name of ['offline.html','manifest.webmanifest','favicon.svg'])await cp
 let setupGuide=await readFile(path.join(root,'setup-guide.html'),'utf8');for(const [name,target] of assets)setupGuide=setupGuide.replaceAll(`src="./${name}"`,`src="${target}"`).replaceAll(`href="./${name}"`,`href="${target}"`);await writeFile(path.join(output,'setup-guide.html'),setupGuide);
 await prepareProductivitySetup(path.join(output,'setup/productivity.sql'));
 await writeGoogleBookingsSetup(root,output);
+await writePushSetup(output);
 await writeFile(path.join(output,'setup/event-pulse.sql'),'-- Run the complete Event Pulse migration as postgres.\nrollback;\nreset role;\n'+await readFile(path.join(root,'supabase/migrations/20261201_event_pulse.sql'),'utf8'));
 await writeEventPulseSteps(path.join(output,'setup/event-pulse-parts'));
 await writeFile(path.join(output,'setup/tertius-chat.sql'),await prepareDirectChat('Tertius'));

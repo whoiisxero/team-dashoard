@@ -1,6 +1,7 @@
 /* Per-recipient activity inbox. Database triggers create trusted actor snapshots. */
 window.createNotificationCenter = ({getClient, getUser, getProjects=()=>[], openPrivateChat=()=>{}, openPersonalNote=()=>{}, openPersonalEvent=()=>{}, navigate, openEvent, toast}) => {
   const $ = id => document.getElementById(id);
+  const push=window.createQuestPushNotifications?.({getClient,getUser,host:$('notifications')});
   const destinations = {project_files:'files',brand_messages:'fragile',brand_moodboard_items:'fragile',project_notes:'projects',projects:'projects',tasks:'tasks',expenses:'expenses',goals:'goals',discussion_messages:'dashboard',calendar_events:'calendar',team_settings:'expenses',team_members:'dashboard'};
   const labels = {personal_calendar_events:'personal event',project_files:'project file',private_chat_messages:'private message',brand_messages:'brand message',brand_moodboard_items:'moodboard pin',project_notes:'project note',projects:'project',tasks:'task',expenses:'expense',goals:'goal',discussion_messages:'message',calendar_events:'event',team_settings:'budget',team_members:'team member'};
   let session = 0, owner = null, channel = null, poll = null, rows = [], limit = 50, unread = 0;
@@ -146,12 +147,14 @@ window.createNotificationCenter = ({getClient, getUser, getProjects=()=>[], open
     if(row.source_table==='calendar_events')openEvent(row.source_id,row.event_date);
   }
   function stop() {
+    push?.sync();
     pendingMessages.clear();selectedCategory='all';unreadOnly=false;undoBatch=null;revision++;recoveryRevision++;recoveredRevision=-1;session++;owner=null;rows=[];limit=50;unread=0;online=false;busy=false;fetching=false;refreshAgain=false;
     if(poll)clearInterval(poll);poll=null;
     if(channel){getClient()?.removeChannel(channel);channel=null;}
     status('Sign in to see team updates.');render();
   }
   function start() {
+    push?.sync();
     const id=getUser()?.id;if(!id)return;
     if(owner===id){void refresh();return;}
     stop();owner=id;const current=session;
