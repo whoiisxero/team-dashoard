@@ -15,7 +15,7 @@
 @keyframes studio-initial-colour{from{filter:hue-rotate(var(--brand-hue-start))}to{filter:hue-rotate(var(--brand-hue-end))}}
 .groundxero-studio .business-studio-header{background:radial-gradient(ellipse at top right,#e0243412,transparent 60%),#0c0a0d;border-color:#ef394a40}
 .groundxero-initial{animation-name:groundxero-initial-glow}
-@keyframes groundxero-initial-glow{from{filter:brightness(.65) saturate(.8) hue-rotate(var(--atmosphere-hue,0deg))}to{filter:brightness(1.08) saturate(1.08) hue-rotate(var(--atmosphere-hue,0deg))}}
+@keyframes groundxero-initial-glow{from{filter:brightness(.65) saturate(.8)}to{filter:brightness(1.08) saturate(1.08)}}
 @media(max-width:680px){
  .business-brand-studio .business-studio-hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(64px,20vw,82px);gap:18px 14px;align-items:center}
  .business-brand-studio .business-studio-identity{display:contents}
@@ -29,13 +29,17 @@
 }
 @media(prefers-reduced-motion:reduce){.brand-initial,.brand-initial img{animation:none}}
 
-/* Embers and drifting mist stay behind the artwork and never catch clicks. */
-.groundxero-studio .business-studio-header{overflow:hidden}
-.has-studio-atmosphere{position:relative;isolation:isolate;--atmosphere-hue:0deg}
-.has-studio-atmosphere::before{content:"";position:absolute;inset:32px -4px 22px;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 29% 61%,#e5223a24,transparent 57%),radial-gradient(ellipse at 90% 48%,#d8203d1e,transparent 28%);filter:blur(15px) hue-rotate(var(--atmosphere-hue));opacity:.85}
-.studio-atmosphere{position:absolute;inset:-28px;z-index:0;width:calc(100% + 56px);height:calc(100% + 56px);pointer-events:none;filter:blur(.35px) hue-rotate(var(--atmosphere-hue));opacity:.95}
+/* Mist and the soft cursor lens never catch clicks or change page layout. */
+.business-brand-studio .business-studio-header{overflow:hidden}
+.has-studio-atmosphere{position:relative;isolation:isolate;--atmosphere-base-hue:0deg;--atmosphere-hover-hue:-70deg;--atmosphere-strength:0;--atmosphere-radius:72px;--atmosphere-x:-200px;--atmosphere-y:-200px}
+.has-studio-atmosphere::before{content:"";position:absolute;inset:32px -4px 22px;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 29% 61%,#e5223a24,transparent 57%),radial-gradient(ellipse at 90% 48%,#d8203d1e,transparent 28%);filter:blur(15px) hue-rotate(var(--atmosphere-base-hue));opacity:.85}
+.studio-atmosphere,.studio-atmosphere-shift{position:absolute;inset:-28px;z-index:0;width:calc(100% + 56px);height:calc(100% + 56px);pointer-events:none;filter:blur(.35px) hue-rotate(var(--atmosphere-base-hue));opacity:.95}
+.studio-atmosphere-shift{filter:blur(.35px) hue-rotate(var(--atmosphere-hover-hue));opacity:var(--atmosphere-strength);-webkit-mask-image:radial-gradient(circle var(--atmosphere-radius) at calc(var(--atmosphere-x) + 28px) calc(var(--atmosphere-y) + 28px),#000 0%,#000 55%,transparent 100%);mask-image:radial-gradient(circle var(--atmosphere-radius) at calc(var(--atmosphere-x) + 28px) calc(var(--atmosphere-y) + 28px),#000 0%,#000 55%,transparent 100%)}
 .has-studio-atmosphere .business-studio-identity,.has-studio-atmosphere .brand-wordmark,.has-studio-atmosphere .business-studio-identity>p,.has-studio-atmosphere .business-studio-index{position:relative;z-index:1}
-.has-studio-atmosphere .brand-logo{filter:drop-shadow(0 6px 20px var(--brand-logo-shadow)) hue-rotate(var(--atmosphere-hue))}
-.has-studio-atmosphere .groundxero-initial{filter:hue-rotate(var(--atmosphere-hue))}
-@media(hover:hover){.has-studio-atmosphere:hover{--atmosphere-hue:-70deg}}
-@media(max-width:680px){.studio-atmosphere{opacity:.73}.has-studio-atmosphere::before{opacity:.6}.has-studio-atmosphere .brand-logo{filter:drop-shadow(0 4px 10px var(--brand-logo-shadow)) hue-rotate(var(--atmosphere-hue))}}
+.studio-colour-lens{position:absolute;z-index:2;pointer-events:none;opacity:var(--atmosphere-strength);filter:hue-rotate(var(--atmosphere-art-shift));-webkit-mask-image:radial-gradient(circle var(--atmosphere-radius) at var(--lens-x,-200px) var(--lens-y,-200px),#000 0%,#000 55%,transparent 100%);mask-image:radial-gradient(circle var(--atmosphere-radius) at var(--lens-x,-200px) var(--lens-y,-200px),#000 0%,#000 55%,transparent 100%)}
+.studio-logo-lens{inset:0;line-height:0}
+.studio-lens-art{display:block;width:100%;height:auto}
+.studio-initial-lens{inset:-1px;box-sizing:border-box;display:grid;place-items:center}
+.studio-initial-lens .studio-lens-art{filter:none;animation:studio-initial-rotate 20s linear infinite}
+@media(max-width:680px){.studio-atmosphere{opacity:.73}.has-studio-atmosphere::before{opacity:.6}}
+@media(prefers-reduced-motion:reduce){.studio-initial-lens .studio-lens-art{animation:none}}
