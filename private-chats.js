@@ -4,10 +4,36 @@ window.createPrivateChats=({getData,navigate,toast})=>{
   const el=(tag,text='',cls='')=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;return node;};
   const defaultHost=$('privateChat'),surface=el('div','','private-chat-surface');surface.append(...defaultHost.childNodes);defaultHost.append(surface);
   const active=()=>!!surface.closest('.view.active')&&!surface.closest('[hidden]');
+  const log=$('privateChatMessages'),form=$('privateChatForm'),input=$('privateChatText'),card=log.closest('.private-chat-card');
+  const history=el('div','','private-chat-history'),dock=el('div','','private-chat-compose'),latest=el('button','Latest messages ↓','button private-chat-latest');
+  latest.type='button';latest.id='privateChatLatest';latest.hidden=true;log.tabIndex=0;log.setAttribute('aria-label','Private messages · scroll for earlier messages');log.setAttribute('aria-relevant','additions text');
+  history.append(log,latest);dock.append(form);card.append(history,dock);
+  const inputHint=el('p','Enter to send · Shift+Enter for a new line','private-chat-input-hint');inputHint.id='privateChatInputHint';dock.append(inputHint);if(matchMedia('(pointer:fine)').matches)input.setAttribute('aria-describedby',inputHint.id);input.rows=1;
+  const rendered=new Map();let atLatest=true,unseen=false,savedPosition=null,layoutFrame=null;
+  function position(){if(!active()||!log.clientHeight)return savedPosition;const top=log.getBoundingClientRect().top;const node=Array.from(log.children).find(n=>n.dataset.privateMessageId&&n.getBoundingClientRect().bottom>top+2);return {id:node?.dataset.privateMessageId,offset:node?node.getBoundingClientRect().top-top:0,top:log.scrollTop};}
+  function restore(view){if(!active()||!log.clientHeight)return;if(atLatest){log.scrollTop=log.scrollHeight;unseen=false;}else if(view){const node=rendered.get(view.id)?.node;if(node)log.scrollTop+=node.getBoundingClientRect().top-log.getBoundingClientRect().top-view.offset;else log.scrollTop=view.top;}savedPosition=position();latest.hidden=atLatest;latest.textContent=unseen?'New messages ↓':'Latest messages ↓';}
+  function fit(){if(layoutFrame!==null)return;layoutFrame=requestAnimationFrame(()=>{layoutFrame=null;if(!active())return;
+    const view=position(),viewport=window.visualViewport,scale=viewport?.scale||1;
+    if(scale===1){const bottom=(viewport?.offsetTop||0)+(viewport?.height||innerHeight),top=surface.getBoundingClientRect().top;
+      const gap=Math.max(12,parseFloat(getComputedStyle(surface.closest('.content')).paddingBottom)||12);
+      const primary=surface.parentElement===defaultHost;
+      const height=primary?Math.max(160,Math.floor(bottom-top-gap)):Math.max(420,Math.min(720,Math.floor((viewport?.height||innerHeight)-100)));
+      surface.classList.toggle('is-compact',height<380);if(surface.style.getPropertyValue('--private-chat-height')!==height+'px')surface.style.setProperty('--private-chat-height',height+'px');}
+    restore(view);window.dispatchEvent(new Event('quest:private-chat-layout'));
+  });}
+  function sizeInput(){input.style.height='auto';input.style.height=Math.min(140,Math.max(44,input.scrollHeight))+'px';fit();}
+  log.addEventListener('scroll',()=>{if(!active()||!log.clientHeight)return;atLatest=log.scrollHeight-log.scrollTop-log.clientHeight<48;if(atLatest)unseen=false;savedPosition=position();latest.hidden=atLatest;latest.textContent=unseen?'New messages ↓':'Latest messages ↓';},{passive:true});
+  latest.onclick=()=>{atLatest=true;restore(null);};input.addEventListener('input',sizeInput);
+  input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.altKey&&!event.isComposing&&(matchMedia('(pointer:fine)').matches||event.ctrlKey||event.metaKey)&&!$('privateChatSend').disabled){event.preventDefault();form.requestSubmit($('privateChatSend'));}});
+  log.addEventListener('load',()=>restore(savedPosition),true);log.addEventListener('error',()=>restore(savedPosition),true);
+  window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);window.visualViewport?.addEventListener('scroll',fit);
+  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(fit);observer.observe(surface);observer.observe(dock);observer.observe(log);}
   function mount(host=defaultHost){
+    const view=position();
     if(surface.parentElement!==host)host.append(surface);
     const title=$('privateChatTitle'),tag=host===defaultHost?'H1':'H2';
     if(title.tagName!==tag){const heading=el(tag.toLowerCase(),title.textContent);heading.id=title.id;title.replaceWith(heading);}
+    savedPosition=view;fit();
   }
   let owner=null,epoch=0,roomsRequest=0,messagesRequest=0,selection=0,rooms=[],selected=null,messages=[],members=[];
   let ready=false,sending=false,channel=null,poll=null;const deleting=new Set();
@@ -22,14 +48,21 @@ window.createPrivateChats=({getData,navigate,toast})=>{
     $('privateChatParticipants').textContent=room?`${['personal','direct'].includes(room.room_kind)?'Private conversation':project?.name||'Project'} · ${members.map(m=>person(m.user_id)).join(' & ')||'Checking participants…'}`:'Choose a conversation from Private chats.';
     $('privateChatSend').disabled=!ready||sending||!writable();$('privateChatText').disabled=!ready||sending||!writable();
     files?.sync(messages);
-    const root=$('privateChatMessages');root.replaceChildren();
-    for(const message of messages){const post=el('article','','post');post.dataset.privateMessageId=message.id;const head=el('div','','post-head');head.append(el('b',person(message.user_id)));
+    const view=position(),root=log,previous=new Set(rendered.keys()),visibleIds=new Set(messages.map(m=>m.id));
+    for(const [id,entry] of rendered)if(!visibleIds.has(id)){entry.node.remove();rendered.delete(id);}
+    root.querySelector('.empty')?.remove();
+    for(const [index,message] of messages.entries()){
+      const signature=JSON.stringify([message,person(message.user_id),message.user_id===getData().user?.id,writable(),deleting.has(message.id)]);let entry=rendered.get(message.id);
+      if(!entry||entry.signature!==signature){const post=el('article','','post private-chat-message'+(message.user_id===getData().user?.id?' is-mine':' is-theirs'));post.dataset.privateMessageId=message.id;const head=el('div','','post-head');head.append(el('b',person(message.user_id)));
       const time=el('time',new Date(message.created_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}));time.dateTime=message.created_at;head.append(time);
       if(message.user_id===getData().user?.id&&writable()){const remove=el('button',deleting.has(message.id)?'Deleting…':'Delete','button');remove.type='button';remove.disabled=deleting.has(message.id);remove.onclick=()=>void removeMessage(message.id);head.append(remove);}
-      post.append(head,el('div',message.body,'post-body private-message-body'));files?.decorate(post,message);root.append(post);}
-    if(ready&&!messages.length)root.append(el('p','No messages yet. Start your private conversation.','empty'));renderNav();
+      post.append(head,el('div',message.body,'post-body private-message-body'));files?.decorate(post,message);if(entry)entry.node.replaceWith(post);entry={node:post,signature};rendered.set(message.id,entry);}
+      if(root.children[index]!==entry.node)root.insertBefore(entry.node,root.children[index]||null);
+    }
+    if(ready&&!messages.length)root.append(el('p','No messages yet. Start your private conversation.','empty'));
+    if(previous.size&&messages.some(message=>!previous.has(message.id))&&!atLatest)unseen=true;restore(view);renderNav();fit();
   }
-  function clearSelected(){files?.reset();delete $('privateChatForm').dataset.appSaving;selection++;messagesRequest++;selected=null;messages=[];members=[];ready=false;sending=false;deleting.clear();$('privateChatText').value='';
+  function clearSelected(){files?.reset();delete $('privateChatForm').dataset.appSaving;selection++;messagesRequest++;selected=null;messages=[];members=[];ready=false;sending=false;deleting.clear();$('privateChatText').value='';rendered.clear();log.replaceChildren();atLatest=true;unseen=false;savedPosition=null;latest.hidden=true;sizeInput();
     if(channel)getData().db?.removeChannel(channel);channel=null;mount();render();}
   async function loadMessages(){const uid=getData().user?.id,id=selected;if(!uid||!id)return;const session=epoch,request=++messagesRequest;
     try{const [items,participants]=await Promise.all([
@@ -50,16 +83,17 @@ window.createPrivateChats=({getData,navigate,toast})=>{
     }catch{if(current(session,uid)&&request===roomsRequest){rooms=[];clearSelected();window.dispatchEvent(new Event('quest:private-access-changed'));$('privateChatStatus').textContent='Private chats could not be loaded. Ask the owner to finish setup, or press Refresh to retry.';}}
   }
   async function open(id,options={}){if(!rooms.some(r=>r.id===id))await refreshRooms();if(!rooms.some(r=>r.id===id)){toast('This private chat is not available to your account.');return;}
+    const wasActive=active(),oldHost=surface.parentElement;
     if(selected!==id){clearSelected();selected=id;$('privateChatStatus').textContent='Loading your private conversation…';render();const session=epoch;
       if(getData().db.channel){channel=getData().db.channel(`private-chat-${id}`).on('postgres_changes',{event:'*',schema:'public',table:'private_chat_messages',filter:`room_id=eq.${id}`},()=>{if(session===epoch&&selected===id)void loadMessages();}).subscribe();}}
     const embedded=options.host?.isConnected&&options.host.closest('.view')?.id===options.view;
     mount(embedded?options.host:defaultHost);const route=embedded?options.view:'privateChat';
-    if(!$(route).classList.contains('active'))navigate(route);renderNav();await loadMessages();
+    if(!$(route).classList.contains('active'))navigate(route);if(!embedded&&(!wasActive||oldHost!==defaultHost))window.scrollTo(0,0);fit();restore(savedPosition);renderNav();await loadMessages();
   }
   $('privateChatForm').onsubmit=async event=>{event.preventDefault();const body=$('privateChatText').value.trim(),uid=getData().user?.id,id=selected,session=epoch,version=selection;
     if((!body&&!files?.hasFiles())||body.length>4000||!uid||!id||!ready||sending||!writable())return;sending=true;$('privateChatForm').dataset.appSaving='true';render();
     try{if(files?.hasFiles())await files.send(body);else{const {error}=await getData().db.from('private_chat_messages').insert({room_id:id,user_id:uid,body});if(error)throw error;}
-      if(!current(session,uid,id)||version!==selection)return;$('privateChatText').value='';await loadMessages();
+      if(!current(session,uid,id)||version!==selection)return;$('privateChatText').value='';atLatest=true;sizeInput();await loadMessages();
     }catch(error){if(current(session,uid,id)&&version===selection)$('privateChatStatus').textContent=error?.message||'Could not send. Your message is still here; please try again.';}
     finally{if(current(session,uid,id)&&version===selection){sending=false;delete $('privateChatForm').dataset.appSaving;render();}}
   };

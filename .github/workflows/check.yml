@@ -91,6 +91,7 @@ jobs:
           python tests/dusted-threads-browser.py
           python tests/ngl-studio-browser.py
           python tests/private-chats-browser.py
+          python tests/private-chat-layout-browser.py
           python tests/direct-chat-browser.py
           python tests/weed-diary-browser.py
           python tests/weed-diary-chat-browser.py

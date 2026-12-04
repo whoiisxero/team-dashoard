@@ -4,7 +4,9 @@ window.createAssistantMotion=({dock,character,mini,panel,isActive})=>{
  let position=null,drag=null,skipClick=null,frame=null;
  try{const value=JSON.parse(localStorage.getItem(KEY)||'null');if(value&&[value.x,value.y].every(n=>Number.isFinite(n)&&n>=0&&n<=1))position={x:value.x,y:value.y};}catch{}
  function bounds(){const viewport=window.visualViewport;return {left:viewport?.offsetLeft||0,top:viewport?.offsetTop||0,width:viewport?.width||innerWidth,height:viewport?.height||innerHeight};}
- function limits(){const view=bounds(),box=dock.getBoundingClientRect(),gap=18;return {x:view.left+gap,y:view.top+gap,maxX:Math.max(view.left+gap,view.left+view.width-box.width-gap),maxY:Math.max(view.top+gap,view.top+view.height-box.height-gap)};}
+ function limits(avoidComposer=false){const view=bounds(),box=dock.getBoundingClientRect(),gap=18,composer=avoidComposer?document.querySelector('#privateChat.active #privateChatForm'):null;
+  const bottom=composer?Math.min(view.top+view.height,composer.getBoundingClientRect().top):view.top+view.height;
+  return {x:view.left+gap,y:view.top+gap,maxX:Math.max(view.left+gap,view.left+view.width-box.width-gap),maxY:Math.max(view.top+gap,bottom-box.height-gap)};}
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
  function positionPanel(){
   if(panel.hidden)return;
@@ -19,7 +21,7 @@ window.createAssistantMotion=({dock,character,mini,panel,isActive})=>{
   if(!isActive()||dock.hidden||window.visualViewport?.scale!==undefined&&window.visualViewport.scale!==1)return;
   const view=bounds(),small=matchMedia('(max-width:680px),(max-height:650px)').matches?120:148;
   dock.classList.toggle('is-viewport-small',view.height<small+36);
-  const range=limits(),desired=position||{x:1,y:1};
+  const range=limits(!position),desired=position||{x:1,y:1};
   dock.classList.add('is-placed');dock.style.setProperty('--qa-left',range.x+desired.x*(range.maxX-range.x)+'px');dock.style.setProperty('--qa-top',range.y+desired.y*(range.maxY-range.y)+'px');
   positionPanel();
  }
@@ -35,5 +37,6 @@ window.createAssistantMotion=({dock,character,mini,panel,isActive})=>{
  }
  const schedule=()=>{if(frame!==null)return;frame=requestAnimationFrame(()=>{frame=null;sync();});};
  window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);
+ window.addEventListener('quest:private-chat-layout',schedule);
  return {sync,positionPanel,resetPosition,consumeClick(target){if(skipClick!==target)return false;skipClick=null;return true;},cancelDrag(){if(drag){try{drag.target.releasePointerCapture(drag.pointerId);}catch{}drag=null;}skipClick=null;dock.classList.remove('is-dragging');}};
 };

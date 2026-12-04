@@ -43,6 +43,8 @@ with sync_playwright() as p:
  assert page.evaluate('fileTest.rpc.length')==0
  page.locator('#privateChatSend').click();page.wait_for_function('document.querySelectorAll(".private-file-draft").length===0')
  page.wait_for_function('document.querySelectorAll("#privateChatMessages .private-file-card").length===2')
+ # Previews remain lazy inside the independently scrolling message history.
+ page.locator('#privateChatMessages .private-file-open').first.scroll_into_view_if_needed()
  page.wait_for_function('document.querySelector("#privateChatMessages .private-file-open img").naturalWidth>0')
  assert page.evaluate('fileTest.uploads.every(u=>u.bucket==="quest-private-chat-files"&&!u.options.upsert&&u.options.cacheControl==="0")')
  with page.expect_download() as event:page.get_by_role('button',name='Download Diary reference.pdf',exact=True).click()

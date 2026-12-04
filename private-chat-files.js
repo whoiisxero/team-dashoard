@@ -18,19 +18,20 @@ window.createPrivateChatFiles=({getContext,onChange})=>{
  const enabled=()=>{const c=getContext();return !!c.user?.id&&c.room?.room_kind==='direct'&&c.room.room_key?.startsWith('weed-diary-owner-');};
  const locked=()=>!!attempt?.submitted;
  const current=(token,c)=>token===epoch&&c.user?.id===getContext().user?.id&&c.room?.id===getContext().room?.id&&enabled();
- const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);void loadPreview(entry.target);}},{rootMargin:'200px'}):null;
+ const observed=new Set();
+ const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);observed.delete(entry.target);void loadPreview(entry.target);}},{rootMargin:'200px'}):null;
  function closeViewer(){if(viewer.open)viewer.close();if(viewerURL)URL.revokeObjectURL(viewerURL);viewerURL=null;large.removeAttribute('src');}
  viewer.addEventListener('close',()=>{if(!viewer.open){if(viewerURL)URL.revokeObjectURL(viewerURL);viewerURL=null;large.removeAttribute('src');}});
  function cleanup(draft){if(!draft||draft.submitted||!draft.files.some(f=>f.uploaded))return;const c=getContext();if(c.user?.id!==draft.uid)return;void c.db?.storage?.from(bucket).remove(draft.files.filter(f=>f.uploaded).map(f=>f.path)).catch(()=>{});}
  function clearDraft(removeUploads=true){if(removeUploads)cleanup(attempt);for(const f of files)if(f.url)URL.revokeObjectURL(f.url);files=[];attempt=null;pick.value='';status.textContent='';setup.hidden=true;}
- function reset(){epoch++;clearDraft();scope=null;observer?.disconnect();for(const url of urls.values())URL.revokeObjectURL(url);urls.clear();loading.clear();paths.clear();for(const url of transient)URL.revokeObjectURL(url);transient.clear();closeViewer();list.replaceChildren();controls.hidden=true;}
+ function reset(){epoch++;clearDraft();scope=null;observer?.disconnect();observed.clear();for(const url of urls.values())URL.revokeObjectURL(url);urls.clear();loading.clear();paths.clear();for(const url of transient)URL.revokeObjectURL(url);transient.clear();closeViewer();list.replaceChildren();controls.hidden=true;}
  function sync(messages){const c=getContext(),key=c.user?.id+':'+c.room?.id;if(scope!==key){reset();scope=key;}
   controls.hidden=!enabled();const blocked=!c.ready||c.sending||!c.writable||locked();add.disabled=blocked;pick.disabled=blocked;
   $('privateChatText').required=!files.length;$('privateChatText').disabled=!c.ready||c.sending||!c.writable||locked();
   $('privateChatSend').textContent=c.sending?(files.length?'Sending files…':'Sending…'):locked()?'Retry send':'Send';
   list.replaceChildren();for(const f of files){const row=el('div','','private-file-draft');if(f.url){const image=el('img');image.src=f.url;image.alt=f.name;row.append(image);}else row.append(el('span','📄','private-file-symbol'));
    const name=el('span',f.name+' · '+sizeLabel(f.file.size));row.append(name);const remove=button('Remove',()=>{cleanup(attempt);attempt=null;if(f.url)URL.revokeObjectURL(f.url);files=files.filter(item=>item!==f);status.textContent='';setup.hidden=true;onChange();});remove.setAttribute('aria-label','Remove '+f.name);remove.disabled=blocked;row.append(remove);list.append(row);}
-  observer?.disconnect();const next=new Set(messages.flatMap(safeFiles).map(f=>f.path));for(const [path,url] of urls)if(!next.has(path)){URL.revokeObjectURL(url);urls.delete(path);}paths=next;
+  const next=new Set(messages.flatMap(safeFiles).map(f=>f.path));for(const wrap of observed)if(!wrap.isConnected||!next.has(wrap.file.path)){observer?.unobserve(wrap);observed.delete(wrap);}for(const [path,url] of urls)if(!next.has(path)){URL.revokeObjectURL(url);urls.delete(path);}paths=next;
   if(viewer.open&&!paths.has(viewer.dataset.path))closeViewer();
  }
  pick.onchange=()=>{const chosen=[...pick.files];pick.value='';if(!enabled()||locked()||getContext().sending)return;
@@ -54,7 +55,7 @@ window.createPrivateChatFiles=({getContext,onChange})=>{
  function decorate(post,message){const shared=safeFiles(message);if(!shared.length)return;const gallery=el('div','','private-file-gallery');
   for(const file of shared){const card=el('section','','private-file-card'),feedback=el('p','','private-file-status');feedback.setAttribute('role','status');
    if(previewable(file.mime)){const wrap=el('div','','private-file-image');wrap.file=file;const image=el('img');image.alt=file.name;image.loading='lazy';image.onerror=()=>{wrap.querySelector('.private-file-load')?.remove();wrap.append(el('span','Preview unavailable. Use Download.','private-file-load'));};
-    const open=button('',()=>void download(file,feedback,true),'private-file-open');open.setAttribute('aria-label','Open image '+file.name);open.append(image);wrap.append(open);if(urls.has(file.path))image.src=urls.get(file.path);else{wrap.append(el('span','Loading image…','private-file-load'));if(observer)observer.observe(wrap);else setTimeout(()=>void loadPreview(wrap),0);}card.append(wrap);}
+    const open=button('',()=>void download(file,feedback,true),'private-file-open');open.setAttribute('aria-label','Open image '+file.name);open.append(image);wrap.append(open);if(urls.has(file.path))image.src=urls.get(file.path);else{wrap.append(el('span','Loading image…','private-file-load'));if(observer){observed.add(wrap);observer.observe(wrap);}else setTimeout(()=>void loadPreview(wrap),0);}card.append(wrap);}
    card.append(el('strong',file.name),el('small',sizeLabel(file.size)),button('Download '+file.name,()=>void download(file,feedback)),feedback);gallery.append(card);
   }post.append(gallery);
  }
