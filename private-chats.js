@@ -41,6 +41,7 @@ window.createPrivateChats=({getData,navigate,toast})=>{
   const person=id=>members.find(m=>m.user_id===id)?.display_name||getData().roster.find(m=>m.user_id===id)?.display_name||'Team member';
   const current=(session,uid,id)=>session===epoch&&getData().user?.id===uid&&(!id||id===selected);
   const files=window.createPrivateChatFiles?.({getContext:()=>({db:getData().db,user:getData().user,room:rooms.find(r=>r.id===selected),ready,sending,writable:writable()}),onChange:render});
+  const emoji=window.createChatEmojiPicker?.({input,form,getContext:()=>({active:active(),disabled:input.disabled||input.readOnly}),onNotice:toast});
   function renderNav(){const root=$('privateChatNav');root.replaceChildren();$('privateChatNavSection').hidden=!rooms.length;
     for(const room of rooms){const button=el('button',room.name);button.type='button';button.dataset.privateChat=room.id;window.QuestNavigation?.decorate(button,'room',room.name,room.id);button.classList.toggle('active',selected===room.id&&active());button.onclick=()=>void open(room.id);root.append(button);}}
   function render(){const room=rooms.find(r=>r.id===selected);$('privateChatTitle').textContent=room?.name||'Private chat';
@@ -48,6 +49,7 @@ window.createPrivateChats=({getData,navigate,toast})=>{
     $('privateChatParticipants').textContent=room?`${['personal','direct'].includes(room.room_kind)?'Private conversation':project?.name||'Project'} · ${members.map(m=>person(m.user_id)).join(' & ')||'Checking participants…'}`:'Choose a conversation from Private chats.';
     $('privateChatSend').disabled=!ready||sending||!writable();$('privateChatText').disabled=!ready||sending||!writable();
     files?.sync(messages);
+    emoji?.sync();
     const view=position(),root=log,previous=new Set(rendered.keys()),visibleIds=new Set(messages.map(m=>m.id));
     for(const [id,entry] of rendered)if(!visibleIds.has(id)){entry.node.remove();rendered.delete(id);}
     root.querySelector('.empty')?.remove();
@@ -62,7 +64,7 @@ window.createPrivateChats=({getData,navigate,toast})=>{
     if(ready&&!messages.length)root.append(el('p','No messages yet. Start your private conversation.','empty'));
     if(previous.size&&messages.some(message=>!previous.has(message.id))&&!atLatest)unseen=true;restore(view);renderNav();fit();
   }
-  function clearSelected(){files?.reset();delete $('privateChatForm').dataset.appSaving;selection++;messagesRequest++;selected=null;messages=[];members=[];ready=false;sending=false;deleting.clear();$('privateChatText').value='';rendered.clear();log.replaceChildren();atLatest=true;unseen=false;savedPosition=null;latest.hidden=true;sizeInput();
+  function clearSelected(){emoji?.reset();files?.reset();delete $('privateChatForm').dataset.appSaving;selection++;messagesRequest++;selected=null;messages=[];members=[];ready=false;sending=false;deleting.clear();$('privateChatText').value='';rendered.clear();log.replaceChildren();atLatest=true;unseen=false;savedPosition=null;latest.hidden=true;sizeInput();
     if(channel)getData().db?.removeChannel(channel);channel=null;mount();render();}
   async function loadMessages(){const uid=getData().user?.id,id=selected;if(!uid||!id)return;const session=epoch,request=++messagesRequest;
     try{const [items,participants]=await Promise.all([
@@ -91,6 +93,7 @@ window.createPrivateChats=({getData,navigate,toast})=>{
     if(!$(route).classList.contains('active'))navigate(route);if(!embedded&&(!wasActive||oldHost!==defaultHost))window.scrollTo(0,0);fit();restore(savedPosition);renderNav();await loadMessages();
   }
   $('privateChatForm').onsubmit=async event=>{event.preventDefault();const body=$('privateChatText').value.trim(),uid=getData().user?.id,id=selected,session=epoch,version=selection;
+    emoji?.close();
     if((!body&&!files?.hasFiles())||body.length>4000||!uid||!id||!ready||sending||!writable())return;sending=true;$('privateChatForm').dataset.appSaving='true';render();
     try{if(files?.hasFiles())await files.send(body);else{const {error}=await getData().db.from('private_chat_messages').insert({room_id:id,user_id:uid,body});if(error)throw error;}
       if(!current(session,uid,id)||version!==selection)return;$('privateChatText').value='';atLatest=true;sizeInput();await loadMessages();

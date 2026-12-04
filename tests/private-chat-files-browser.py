@@ -61,6 +61,7 @@ with sync_playwright() as p:
  page.locator('#privateChatSend').click();page.wait_for_function('document.querySelector("#privateChatFileStatus").textContent.includes("Could not send")')
  page.locator('#privateChatSend').click();page.wait_for_function('document.querySelector("#privateChatFileStatus").textContent.includes("not confirmed")')
  assert page.locator('#privateChatText').is_disabled()
+ assert page.locator('#privateChatEmojiButton').is_disabled()
  assert page.locator('#privateChatSend').inner_text()=='Retry send'
  before=page.evaluate('accessTest.records.private_chat_messages.filter(m=>m.attachments?.some(f=>f.name==="Retry.pdf")).length');assert before==1
  page.locator('#privateChatSend').click();page.wait_for_function('document.querySelectorAll(".private-file-draft").length===0')
